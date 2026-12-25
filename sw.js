@@ -1,7 +1,7 @@
 /* 家計簿：オフラインでも開けるようにするための仕組み（Service Worker）
    ・画面のファイルは「まずネット、だめなら保存してある版」で出す。更新はすぐ反映される
    ・スプレッドシートとの通信（script.google.com）には手を出さない */
-var CACHE = 'kakeibo-v1';
+var CACHE = 'kakeibo-v2';
 var FILES = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
