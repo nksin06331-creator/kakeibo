@@ -14,7 +14,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 2;
+var VERSION = 3;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -209,7 +209,7 @@ function readMine_() {
     return { name: String(r[0]), amount: num(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]) };
   });
   var rows = rows_(ss, tz);
-  return { summary: summary, months: months, fixed: fixed, cats: cats_(ss), recent: recent_(rows), both: both_(rows, months.map(function (m) { return m.m; }), summary.month) };
+  return { summary: summary, months: months, fixed: fixed, cats: cats_(ss), names: names_(ss), recent: recent_(rows), both: both_(rows, months.map(function (m) { return m.m; }), summary.month) };
 }
 
 /* ===== 読み込み（パートナー）：ふたりの入力と、ふたりの支出の合計。シミュの数字は入れない ===== */
@@ -217,7 +217,7 @@ function readPartner_() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz);
   var month = Utilities.formatDate(new Date(), tz, 'yyyy/MM');
   var labels = ss.getSheetByName('月次サマリー').getRange('A9:A45').getValues().map(function (r) { return String(r[0]); }).filter(String);
-  return { summary: { month: month }, months: [], fixed: [], cats: cats_(ss), recent: recent_(rows), both: both_(rows, labels, month) };
+  return { summary: { month: month }, months: [], fixed: [], cats: cats_(ss), names: names_(ss), recent: recent_(rows), both: both_(rows, labels, month) };
 }
 
 /* ふたりの支出（カード請求＋支出ログ）：月ごとに人別の合計と、今月の内訳 */
@@ -227,12 +227,23 @@ function both_(rows, labels, month) {
     if (it.sheet !== 'expense' && it.sheet !== 'card') return;
     var m = it.date.slice(0, 7).replace('-', '/'), b = by[m] = by[m] || { me: 0, partner: 0 };
     b[it.payer === PARTNER ? 'partner' : 'me'] += it.amount || 0;
-    if (m === month) { var n = it.sheet === 'card' ? 'カード請求' : String(it.cat || 'その他'); parts[n] = (parts[n] || 0) + (it.amount || 0); }
+    if (m === month) { var n = it.sheet === 'card' ? 'カード請求' : String(it.cat || 'その他'); var c = parts[n] = parts[n] || { me: 0, partner: 0 }; c[it.payer === PARTNER ? 'partner' : 'me'] += it.amount || 0; }
   });
   return {
     months: labels.map(function (m) { var b = by[m] || { me: 0, partner: 0 }; return { m: m, me: b.me, partner: b.partner }; }),
-    parts: Object.keys(parts).map(function (n) { return { name: n, amount: parts[n] }; })
+    parts: Object.keys(parts).map(function (n) { return { name: n, me: parts[n].me, partner: parts[n].partner }; })
   };
+}
+
+/* アプリでの表示名。「アプリ連携メモ」シートの「本人の表示名」「彼女の表示名」の右のセルを読む（なければ空） */
+function names_(ss) {
+  var sh = ss.getSheetByName('アプリ連携メモ'), out = { me: '', partner: '' };
+  if (!sh) return out;
+  sh.getRange('A1:B40').getValues().forEach(function (r) {
+    if (r[0] === ME + 'の表示名') out.me = String(r[1]).slice(0, 12);
+    if (r[0] === PARTNER + 'の表示名') out.partner = String(r[1]).slice(0, 12);
+  });
+  return out;
 }
 
 function cats_(ss) {
@@ -263,6 +274,10 @@ function rows_(ss, tz) {
   return out;
 }
 
+/* 最近の入力。片方の入力が多くても、もう片方が押し出されないように、人ごとに件数を区切る */
 function recent_(rows) {
-  return rows.slice().sort(function (a, b) { return b.created - a.created; }).slice(0, RECENT_MAX);
+  var byNew = function (a, b) { return b.created - a.created; }, sorted = rows.slice().sort(byNew);
+  return [ME, PARTNER].reduce(function (out, who) {
+    return out.concat(sorted.filter(function (it) { return it.payer === who; }).slice(0, RECENT_MAX));
+  }, []).sort(byNew);
 }
