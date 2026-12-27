@@ -10,11 +10,11 @@
  * ・行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
  *   どちらの合言葉で来たかで「払う人」を決め、直せるのは自分の入力だけです。
- *   彼女の合言葉では、シミュの数字（貯金の推計・予定・固定費）は返しません
+ *   彼女の携帯に本人の貯金の推計・予定・固定費も出すかは、「アプリ連携メモ」シートの「彼女の携帯にも全部出す」（はい／いいえ）で決めます
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 3;
+var VERSION = 4;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -193,31 +193,81 @@ function owner_(v) { return String(v) === PARTNER ? PARTNER : ME; }
 function num_(v) { return typeof v === 'number' ? v : (v === '' || v === null ? null : Number(v)); }
 function day_(d, tz) { return d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy-MM-dd') : String(d || ''); }
 
-/* ===== 読み込み（本人）：ホーム画面・月ごと・固定費・最近の入力 ===== */
+/* ===== 読み込み：ふたりの入力・支出の合計と、人ごとの貯金の推計・予定・固定費 ===== */
 function readMine_() {
-  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), num = num_;
-  var sm = ss.getSheetByName('月次サマリー');
-  var top = sm.getRange('B1:C6').getValues();
-  var summary = {
-    estimate: num(top[0][0]), lastBalance: num(top[1][0]), lastBalanceDate: day_(top[1][1], tz),
-    incomeAfter: num(top[2][0]), spendAfter: num(top[3][0]), month: String(top[4][0]), fixedTotal: num(top[5][0])
-  };
-  var months = sm.getRange('A9:G45').getValues().filter(function (r) { return r[0] !== ''; }).map(function (r) {
-    return { m: String(r[0]), plan: num(r[1]), card: num(r[2]), spend: num(r[3]), total: num(r[4]), diff: num(r[5]), bal: num(r[6]) };
-  });
-  var fixed = ss.getSheetByName('固定費').getRange('A8:G40').getValues().filter(function (r) { return r[0] !== '' && r[1] !== ''; }).map(function (r) {
-    return { name: String(r[0]), amount: num(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]) };
-  });
-  var rows = rows_(ss, tz);
-  return { summary: summary, months: months, fixed: fixed, cats: cats_(ss), names: names_(ss), recent: recent_(rows), both: both_(rows, months.map(function (m) { return m.m; }), summary.month) };
+  var o = readAll_(), me = o.persons.me;
+  o.summary = me.summary; o.months = me.months; o.fixed = me.fixed;
+  return o;
 }
 
-/* ===== 読み込み（パートナー）：ふたりの入力と、ふたりの支出の合計。シミュの数字は入れない ===== */
+/* パートナーの携帯には、シートで「はい」になっていなければ、本人のシミュの数字と、それが分かるふたりの合計を入れない */
 function readPartner_() {
-  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz);
-  var month = Utilities.formatDate(new Date(), tz, 'yyyy/MM');
-  var labels = ss.getSheetByName('月次サマリー').getRange('A9:A45').getValues().map(function (r) { return String(r[0]); }).filter(String);
-  return { summary: { month: month }, months: [], fixed: [], cats: cats_(ss), names: names_(ss), recent: recent_(rows), both: both_(rows, labels, month) };
+  var o = readAll_(), share = o.share;
+  o.summary = { month: o.persons.me.summary.month }; o.months = []; o.fixed = [];
+  if (!share) { delete o.persons.me; delete o.joint; }
+  return o;
+}
+
+function readAll_() {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz), memo = memo_(ss);
+  var fx = ss.getSheetByName('固定費').getRange('A8:G40').getValues().filter(function (r) { return r[0] !== '' && r[1] !== ''; }).map(function (r) {
+    return { name: String(r[0]), amount: num_(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]) };
+  });
+  var fixedOf = function (who) { return fx.filter(function (f) { return f.payer === who || f.payer === '2人で割る'; }); };
+  var me = mine_(ss, tz), labels = me.months.map(function (m) { return m.m; }), both = both_(rows, labels, me.summary.month);
+  var partner = partner_(ss, rows, labels, me.summary.month);
+  me.fixed = fixedOf(ME); partner.fixed = fixedOf(PARTNER);
+  /* ふたりの予定の月末残高は、出産・育児の分も入っている「まとめ」の「2人の合計」を使う */
+  var tot = simRows_(ss, 'まとめ', labels), joint = labels.map(function (m, i) { return tot('2人の合計', i); });
+  return { persons: { me: me, partner: partner }, joint: joint, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+}
+
+/* 本人：「月次サマリー」シートの計算をそのまま使う */
+function mine_(ss, tz) {
+  var sm = ss.getSheetByName('月次サマリー'), num = num_;
+  var top = sm.getRange('B1:C6').getValues();
+  return {
+    summary: {
+      estimate: num(top[0][0]), lastBalance: num(top[1][0]), lastBalanceDate: day_(top[1][1], tz),
+      incomeAfter: num(top[2][0]), spendAfter: num(top[3][0]), month: String(top[4][0]), fixedTotal: num(top[5][0])
+    },
+    months: sm.getRange('A9:G45').getValues().filter(function (r) { return r[0] !== ''; }).map(function (r) {
+      return { m: String(r[0]), plan: num(r[1]), card: num(r[2]), spend: num(r[3]), total: num(r[4]), diff: num(r[5]), bal: num(r[6]) };
+    })
+  };
+}
+
+/* パートナー：「月次サマリー」と同じ計算を、入力と「彼女」シートからする */
+function partner_(ss, rows, labels, month) {
+  var mine = rows.filter(function (it) { return it.payer === PARTNER; });
+  var last = mine.filter(function (it) { return it.sheet === 'balance'; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; })[0];
+  var inc = 0, out = 0, by = {};
+  mine.forEach(function (it) {
+    if (it.sheet === 'balance') return;
+    var after = !last || it.date > last.date, a = it.amount || 0;
+    if (it.sheet === 'income') { if (after) inc += a; return; }
+    if (after) out += a;
+    var m = it.date.slice(0, 7).replace('-', '/'), b = by[m] = by[m] || { card: 0, spend: 0 };
+    b[it.sheet === 'card' ? 'card' : 'spend'] += a;
+  });
+  var sim = simRows_(ss, '彼女', labels);
+  var months = labels.map(function (m, i) {
+    var b = by[m] || { card: 0, spend: 0 }, total = b.card + b.spend;
+    var plan = sim('クレカ・生活費（固定費以外）', i) === null ? null : -(sim('クレカ・生活費（固定費以外）', i) + sim('その他の支出', i) + sim('毎月の娯楽費', i)) + sim('臨時の娯楽・出費（金額を入力）', i);
+    return { m: m, plan: plan, card: b.card, spend: b.spend, total: total, diff: total && plan !== null ? plan - total : null, bal: sim('彼女の月末残高', i) };
+  });
+  return {
+    summary: { estimate: (last ? last.amount : 0) + inc - out, lastBalance: last ? last.amount : null, lastBalanceDate: last ? last.date : '', incomeAfter: inc, spendAfter: out, month: month, fixedTotal: num_(ss.getSheetByName('固定費').getRange('B4').getValue()) },
+    months: months
+  };
+}
+
+/* シミュのシートを、A 列の項目名と月の見出し（「2027/01」の形）で引く。見つからなければ null */
+function simRows_(ss, name, labels) {
+  var sh = ss.getSheetByName(name), v = sh.getRange(1, 1, 40, sh.getLastColumn()).getValues(), byName = {}, head = [];
+  v.forEach(function (r) { if (r[0] === '項目' && !head.length) head = r.map(String); else if (r[0] !== '' && !byName[r[0]]) byName[r[0]] = r; });
+  var col = labels.map(function (m) { return head.indexOf(m); });
+  return function (item, i) { return byName[item] && col[i] > 0 ? num_(byName[item][col[i]]) : null; };
 }
 
 /* ふたりの支出（カード請求＋支出ログ）：月ごとに人別の合計と、今月の内訳 */
@@ -235,13 +285,14 @@ function both_(rows, labels, month) {
   };
 }
 
-/* アプリでの表示名。「アプリ連携メモ」シートの「本人の表示名」「彼女の表示名」の右のセルを読む（なければ空） */
-function names_(ss) {
-  var sh = ss.getSheetByName('アプリ連携メモ'), out = { me: '', partner: '' };
+/* 「アプリ連携メモ」シートの設定：表示名と、パートナーの携帯にも全部出すか */
+function memo_(ss) {
+  var sh = ss.getSheetByName('アプリ連携メモ'), out = { names: { me: '', partner: '' }, share: false };
   if (!sh) return out;
   sh.getRange('A1:B40').getValues().forEach(function (r) {
-    if (r[0] === ME + 'の表示名') out.me = String(r[1]).slice(0, 12);
-    if (r[0] === PARTNER + 'の表示名') out.partner = String(r[1]).slice(0, 12);
+    if (r[0] === ME + 'の表示名') out.names.me = String(r[1]).slice(0, 12);
+    if (r[0] === PARTNER + 'の表示名') out.names.partner = String(r[1]).slice(0, 12);
+    if (r[0] === PARTNER + 'の携帯にも全部出す') out.share = String(r[1]).trim() === 'はい';
   });
   return out;
 }
