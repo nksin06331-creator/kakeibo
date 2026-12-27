@@ -93,8 +93,11 @@ h1,h2,h3{margin:0;line-height:1.3;font-feature-settings:"palt";font-weight:700}
 .panel h2{font-size:16px}
 .sub{color:var(--ink-2)}
 .muted{color:var(--ink-3)}
+[data-view=both] :is(#p-month,.only-me),[data-view=me] .only-both,[data-who=partner] .owner-only{display:none!important}
+.who{max-width:320px;margin-bottom:16px}
 .home-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media(min-width:1100px){
+  [data-view=both] .home-grid{grid-template-areas:"metric rec" "fixed rec" ". rec"}
   .home-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;grid-template-areas:"metric rec" "month rec" "fixed rec";align-items:start}
   #p-metric{grid-area:metric}#p-month{grid-area:month}#p-fixed{grid-area:fixed}#p-rec{grid-area:rec;position:sticky;top:24px}
 }
@@ -104,7 +107,7 @@ h1,h2,h3{margin:0;line-height:1.3;font-feature-settings:"palt";font-weight:700}
 .rec-h small{font-size:12px;color:var(--ink-3)}
 .rec{margin:12px -20px -20px;padding:0 8px 8px;list-style:none}
 .rec li{overflow:hidden}
-.rec button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left}
+.rec :is(button,.rec-o){display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left}
 .rec button:hover{background:var(--bg)}
 .rec .tg{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:var(--surface-2);color:var(--ink-2)}
 .rec .tg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -308,12 +311,15 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
     </div>
   </header>
 
+  <!-- ふたりの記録がつながったときだけ出す。タブの見た目は #039 と共通 -->
+  <div class="ux u039 who owner-only" id="whoSw" hidden><div class="u039-tabs" role="tablist" aria-label="誰の家計簿を見るか"><span class="u039-pill" aria-hidden="true"></span><button class="u039-tab" type="button" role="tab" data-m="me">自分</button><button class="u039-tab" type="button" role="tab" data-m="both">ふたり</button></div></div>
+
   <!-- ===== ホーム ===== -->
   <section class="view is-on" id="v-home" aria-label="ホーム">
     <div class="home-grid">
       <div class="panel" id="p-metric"></div>
       <div class="panel" id="p-month"></div>
-      <div class="panel" id="p-rec"><div class="rec-h"><h2>最近の入力</h2><small>押すと直せます</small></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p></div>
+      <div class="panel" id="p-rec"><div class="rec-h"><h2>最近の入力</h2><small>自分の入力は押すと直せます</small></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p></div>
       <div class="panel" id="p-fixed"></div>
     </div>
   </section>
@@ -337,10 +343,11 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
   <!-- ===== 月ごと ===== -->
   <section class="view" id="v-months" aria-label="月ごと">
     <div class="panel">
-      <h2>月ごとの予定と実際</h2>
-      <p class="hint">予定はシミュの「本人」シートのクレカ・生活費・娯楽・臨時の出費。実際はカード請求と家計簿の合計。</p>
+      <h2 class="only-me">月ごとの予定と実際</h2><h2 class="only-both">月ごとのふたりの支出</h2>
+      <p class="hint only-both">カード請求と家計簿の合計。カードは引き落とし月で数えます。</p>
+      <p class="hint only-me">予定はシミュの「本人」シートのクレカ・生活費・娯楽・臨時の出費。実際はカード請求と家計簿の合計。</p>
       <div class="yr" id="yrRow" role="group" aria-label="年"></div>
-      <table class="tbl"><thead><tr><th scope="col">月</th><th scope="col">予定</th><th scope="col">実際</th><th scope="col">差</th></tr></thead><tbody id="monthBody"></tbody></table>
+      <table class="tbl"><thead><tr id="monthHead"></tr></thead><tbody id="monthBody"></tbody></table>
     </div>
   </section>
 
@@ -351,7 +358,7 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
         <h2>スプレッドシートとつなぐ</h2>
         <p>Apps Script のウェブアプリの URL と、setup で出た合言葉を入れます。この端末にだけ保存されます。</p>
         <div class="state" id="connState"><i aria-hidden="true"></i><span id="connTx">まだつながっていません</span></div>
-        <div class="fld"><label for="urlIn">ウェブアプリの URL</label><input class="inp" id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div class="fld"><label for="urlIn">ウェブアプリの URL（コピーしたリンクでも可）</label><input class="inp" id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
         <div class="fld"><label for="keyIn">合言葉</label><input class="inp" id="keyIn" type="password" autocomplete="off"></div>
         <div class="btns"><button class="btn btn-main press" type="button" id="connBtn">つなぐ</button></div>
         <p class="code" id="queueTx"></p>
@@ -360,6 +367,19 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
         <h2>画面の明るさ</h2>
         <p>自動は 19時〜翌7時 を黒い画面にします。</p>
         <div class="row" id="themeRow" style="margin-top:12px"></div>
+      </div>
+      <div class="panel owner-only">
+        <h2>パートナーの携帯</h2>
+        <p>パートナーも自分の携帯で、同じ家計簿を使えます。ふたりの入力がどちらの携帯にも出て、直せるのは自分の入力だけです。貯金の推計・予定・固定費は、パートナーの携帯には出ません。</p>
+        <div class="btns"><button class="btn btn-main press" type="button" id="pqrBtn">パートナーをつなぐ（QR コード）</button></div>
+        <div class="qr" id="pqrBox" hidden>
+          <div class="qr-img" id="pqrImg"></div>
+          <div class="qr-text">
+            <p>パートナーの携帯のカメラで読み取り、出てきたリンクを開いてもらいます。自分の携帯では読み取らないでください。</p>
+            <p>パートナー用の合言葉が入っています。ほかの人には見せないでください。</p>
+            <div class="btns"><button class="btn btn-ghost press" type="button" id="pqrClose">QR コードを閉じる</button></div>
+          </div>
+        </div>
       </div>
       <div class="panel">
         <h2>ほかの端末</h2>
@@ -405,6 +425,14 @@ window.KK = (function () {
   function monthKey(d) { return d ? d.slice(0, 7).replace('-', '/') : ''; }
 
   /* 端末の中だけで先に反映する（送信待ちの間も画面が正しく見えるように） */
+  var mode = 'me'; try { mode = localStorage.getItem('kk-mode') || 'me'; } catch (e) {}
+  /* この端末が誰の家計簿か。合言葉で決まり、読み込むたびに Apps Script の答えに合わせる */
+  function me() { return cfg && cfg.who === '彼女' ? '彼女' : '本人'; }
+  function mark() { document.documentElement.setAttribute('data-who', me() === '彼女' ? 'partner' : 'me'); document.documentElement.setAttribute('data-view', both() ? 'both' : 'me'); }
+  /* ふたりの画面かどうか。パートナーの携帯はいつもふたり、本人の携帯は上の切り替えで選ぶ */
+  function both() { return me() === '彼女' || (mode === 'both' && !!(data && data.both)); }
+  function setMode(v) { mode = v; try { localStorage.setItem('kk-mode', v); } catch (e) {} mark(); emit('kk:data', view()); }
+
   function view() {
     var d = data ? JSON.parse(JSON.stringify(data)) : null;
     if (!d) return null;
@@ -417,10 +445,21 @@ window.KK = (function () {
     return d;
   }
   function find(d, id) { for (var i = 0; i < d.recent.length; i++) if (d.recent[i].id === id) return i; return -1; }
-  /* 本人の分だけ、ホームの数字と月ごとの実際を足し引きする（次に読み込んだら正しい値に置き換わる） */
+  /* ふたりの合計と、本人の貯金の推計・予定との比較（こちらは本人の分だけ）を足し引きする。ホームの数字と月ごとの実際を足し引きする（次に読み込んだら正しい値に置き換わる） */
   function adjust(d, it, sign) {
-    if (!it || it.payer !== '本人' || !it.amount) return;
-    var a = it.amount * sign, s = d.summary, m = d.months.filter(function (x) { return x.m === monthKey(it.date); })[0];
+    if (!it || !it.amount) return;
+    var a = it.amount * sign;
+    if (d.both && (it.sheet === 'expense' || it.sheet === 'card')) {
+      var w = it.payer === '彼女' ? 'partner' : 'me', bm = d.both.months.filter(function (x) { return x.m === monthKey(it.date); })[0];
+      if (bm) bm[w] += a;
+      if (monthKey(it.date) === d.summary.month) {
+        var n = it.sheet === 'card' ? 'カード請求' : it.cat || 'その他', p = d.both.parts.filter(function (x) { return x.name === n; })[0];
+        if (!p) d.both.parts.push(p = { name: n, amount: 0 });
+        p.amount += a;
+      }
+    }
+    if (it.payer !== '本人' || me() !== '本人') return;
+    var s = d.summary, m = d.months.filter(function (x) { return x.m === monthKey(it.date); })[0];
     var after = !s.lastBalanceDate || it.date > s.lastBalanceDate;
     if (it.sheet === 'expense' || it.sheet === 'card') {
       if (after) { s.spendAfter = (s.spendAfter || 0) + a; s.estimate = (s.estimate || 0) - a; }
@@ -443,8 +482,9 @@ window.KK = (function () {
         var ids = sent.map(function (q) { return q.qid; });
         queue = queue.filter(function (q) { return ids.indexOf(q.qid) < 0; });
         save(LS.queue, queue);
-        data = { summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
-        save(LS.data, data);
+        if (res.who && res.who !== me()) { cfg.who = res.who; save(LS.cfg, cfg); }
+        data = { both: res.both, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
+        save(LS.data, data); mark();
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
       })
@@ -455,17 +495,41 @@ window.KK = (function () {
     var tx = !cfg ? '未接続' : busy ? '読み込み中' : lastError ? (queue.length ? '未送信 ' + queue.length + '件・つながりません' : 'つながりません') : queue.length ? '未送信 ' + queue.length + '件' : data && data.at ? new Date(data.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + ' に更新' : '—';
     emit('kk:status', { text: tx, busy: busy, ng: !!lastError && !!cfg, error: lastError, queue: queue.length, connected: !!cfg && !!data && !lastError });
   }
-  function connect(url, key) { cfg = { url: url.trim(), key: key.trim() }; save(LS.cfg, cfg); lastError = ''; return flush(); }
-  function disconnect() { cfg = null; data = null; try { localStorage.removeItem(LS.cfg); localStorage.removeItem(LS.data); } catch (e) {} status(); emit('kk:data', null); }
+  function connect(url, key, who) { if (!cfg || cfg.key !== key.trim()) dropData(); cfg = { url: url.trim(), key: key.trim(), who: who }; save(LS.cfg, cfg); mark(); lastError = ''; return flush(); }
+  function dropData() { data = null; try { localStorage.removeItem(LS.data); } catch (e) {} }
+  function disconnect() { cfg = null; dropData(); try { localStorage.removeItem(LS.cfg); } catch (e) {} mark(); status(); emit('kk:data', null); }
 
-  /* ほかの端末用のリンク：#c= の後ろに URL と合言葉。開いたらアドレス欄から消す */
+  /* ほかの端末用のリンク：#c= の後ろに URL と合言葉（パートナー用は p も）。開いたらアドレス欄から消す */
+  function readLink(text) {
+    var m = String(text).match(/#c=([^&]+)/);
+    if (!m) return null;
+    try { var v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); return v.u && v.k ? { url: v.u, key: v.k, who: v.p ? '彼女' : '本人' } : null; } catch (e) { return null; }
+  }
+  function makeLink(url, key, who) { return location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(who === '彼女' ? { u: url, k: key, p: 1 } : { u: url, k: key }))))); }
+  function shareLink() { return cfg ? makeLink(cfg.url, cfg.key, me()) : ''; }
+  /* 別の人の家計簿に切り替わるときは確かめる。未送信の入力は、別の人の分として送らないように消す */
+  function canSwitch(who) {
+    if (!cfg || who === me()) return true;
+    if (!confirm('この端末は、いま別の人の家計簿につながっています。切り替えますか？' + (queue.length ? '\n未送信の入力 ' + queue.length + ' 件は消えます。' : ''))) return false;
+    queue = []; save(LS.queue, queue);
+    return true;
+  }
   (function () {
-    var m = location.hash.match(/^#c=([^&]+)/);
-    if (!m) return;
-    try { var v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); if (v.u && v.k) { cfg = { url: v.u, key: v.k }; save(LS.cfg, cfg); } } catch (e) {}
-    history.replaceState(null, '', location.pathname + location.search);
+    var v = readLink(location.hash);
+    if (/^#c=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    if (v && canSwitch(v.who)) { if (!cfg || cfg.key !== v.key) dropData(); cfg = v; save(LS.cfg, cfg); }
+    mark();
   })();
-  function shareLink() { return cfg ? location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ u: cfg.url, k: cfg.key }))))) : ''; }
+  /* パートナー用の合言葉を受け取って、つなぐためのリンクを作る。合言葉はこの端末に残さない */
+  function partnerLink() {
+    return fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.key, action: 'partnerKey' }) })
+      .then(function (r) { if (!r.ok) throw new Error('つながりません'); return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error === 'key' ? '合言葉が違います' : 'つながりません');
+        if (!res.partnerKey) throw new Error('先に Apps Script を新しい版に入れ直してください');
+        return makeLink(cfg.url, res.partnerKey, '彼女');
+      });
+  }
 
   window.addEventListener('online', function () { flush(); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flush(); });
@@ -485,7 +549,7 @@ window.KK = (function () {
         if (t < 1) el._kkr = requestAnimationFrame(f);
       })(t0);
     },
-    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, status: status,
+    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, both: both, setMode: setMode, status: status,
     cfg: function () { return cfg; },
     add: function (sheet, item) { var id = uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
@@ -547,8 +611,8 @@ window.KK = (function () {
   var svg = root.querySelector('.u098-sp svg'), ln = root.querySelector('.u098-ln'), ar = root.querySelector('.u098-ar'), hd = root.querySelector('.u098-hd'), tabs = root.querySelector('.u098-tabs'), ax = root.querySelectorAll('.u098-ax span');
   var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.querySelector('.u098-gd').id = uidg; ar.setAttribute('fill', 'url(#' + uidg + ')');
-  var H = 128, k = 0, shown = '', M = [], tw = 0, ys = null;
-  var NAMES = ['貯金の推計', '今月の支出', '予定との差'];
+  var was = null, H = 128, k = 0, shown = '', M = [], tw = 0, ys = null;
+  var NAMES = ['貯金の推計', '今月の支出', '予定との差'], NAMES2 = ['ふたり', '自分', 'パートナー'];
   var tb = NAMES.map(function (name, i) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'u098-tb'; b.setAttribute('aria-pressed', String(i === 0));
@@ -577,7 +641,7 @@ window.KK = (function () {
     var j = 0;
     str.split('').forEach(function (ch) { if (/\d/.test(ch)) cols[j++].style.setProperty('--d', ch); });
     shown = str;
-    num.setAttribute('aria-label', NAMES[k] + ' ' + str);
+    num.setAttribute('aria-label', (KK.both() ? NAMES2 : NAMES)[k] + ' ' + str);
   }
   function W() { return Math.max(200, svg.getBoundingClientRect().width || 340); }
   function domain(v) { var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), p = (mx - mn) * 0.35 || Math.abs(mx) * 0.1 || 1; return [mn - p, mx + p]; }
@@ -618,7 +682,17 @@ window.KK = (function () {
     ms.forEach(function (m, i) { if (m.m === cur) ci = i; });
     if (ci < 0) ci = ms.length - 1;
     var now = ms[ci] || {}, past = ms.slice(0, ci + 1);
-    M = [
+    var both = KK.both();
+    /* ふたりの画面：貯金の推計と予定は出さず、ふたりの今月の支出だけ */
+    if (both) {
+      var bs = d.both ? d.both.months : [], bi = -1, mine = KK.me() === '彼女' ? 'partner' : 'me', other = mine === 'me' ? 'partner' : 'me';
+      bs.forEach(function (m, i) { if (m.m === cur) bi = i; });
+      M = [['ふたりの今月の支出', function (m) { return m.me + m.partner; }], ['自分の今月の支出', function (m) { return m[mine]; }], ['パートナーの今月の支出', function (m) { return m[other]; }]].map(function (x) {
+        var v = bs.slice(0, bi + 1).map(x[1]);
+        return { title: x[0] + '（' + cur + '）', value: v[v.length - 1] || 0, badge: null, cap: bi > 0 ? '先月 ' + KK.yen(v[bi - 1]) + '円' : 'カード請求と家計簿の合計', v: v.length < 2 ? [v[0] || 0, v[0] || 0] : v, head: 99, from: bi > 0 ? bs[0].m : '', to: cur };
+      });
+    }
+    else M = [
       { title: '貯金の推計（本人）', value: s.estimate || 0, badge: s.lastBalance != null ? (s.estimate || 0) - s.lastBalance : null,
         cap: s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ms.map(function (m) { return m.bal || 0; }), head: ci,
         from: ms.length ? ms[0].m : '', to: ms.length ? ms[ms.length - 1].m + '　線は予定の月末残高' : '' },
@@ -627,7 +701,7 @@ window.KK = (function () {
       { title: '予定との差（' + cur + '）', value: now.total ? (now.plan || 0) - now.total : now.plan || 0, badge: null, cap: now.total ? (now.plan - now.total >= 0 ? '予定より少なく使えています' : '予定を超えています') : 'まだ今月の入力がありません',
         v: past.map(function (m) { return m.total ? (m.plan || 0) - m.total : 0; }).concat(past.length < 2 ? [0] : []), head: 99, from: past.length ? past[0].m : '', to: cur }
     ];
-    tb.forEach(function (b, i) { KK.count(b.querySelector('b'), M[i].value, '円'); });
+    tb.forEach(function (b, i) { b.querySelector('small').textContent = (both ? NAMES2 : NAMES)[i]; KK.count(b.querySelector('b'), M[i].value, '円'); });
     at.textContent = d.at ? '' : '';
   }
   document.addEventListener('kk:data', function (e) {
@@ -636,7 +710,7 @@ window.KK = (function () {
     if (!d) return;
     var first = !M.length;
     build(d);
-    if (first) pick(k);
+    if (first || was !== KK.both()) { was = KK.both(); ys = null; pick(first ? k : 0); }
     else { ys = toY(M[k]); paint(M[k], ys); show(k, false); }
   });
   window.addEventListener('resize', function () { if (M[k] && ys) paint(M[k], ys); });
@@ -728,7 +802,8 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
     <div class="u472-bar" aria-hidden="true"></div>
     <ul class="u472-lg"></ul>
     <ul class="u472-ls"></ul>
-    <p class="u472-note">カード払いの固定費はカード請求にも入っているので、支出には二重に足しません。金額を変えるときはスプレッドシートの「固定費」シートで。</p>
+    <p class="u472-note only-both">ふたりのカード請求と、家計簿の分類ごとの合計です。</p>
+    <p class="u472-note only-me">カード払いの固定費はカード請求にも入っているので、支出には二重に足しません。金額を変えるときはスプレッドシートの「固定費」シートで。</p>
   </section>
 </div>
 <script>
@@ -752,16 +827,18 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
     if (was >= 0) { si.classList.remove('is-tick'); void si.offsetWidth; si.classList.add('is-tick'); }
   }
   function render(d) {
-    var mine = d.fixed.filter(function (f) { return (f.payer === '本人' || f.payer === '2人で割る') && f.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
+    var parts = KK.both() ? (d.both ? d.both.parts : []).filter(function (p) { return p.amount > 0; }) : null; /* ふたりの画面：今月の支出の内訳 */
+    root.querySelector('#u472-t').textContent = parts ? 'ふたりの今月の支出の内訳' : '毎月の固定費（本人）';
+    var mine = (parts || d.fixed).filter(function (f) { return (parts || f.payer === '本人' || f.payer === '2人で割る') && f.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
     var total = mine.reduce(function (a, f) { return a + f.amount; }, 0);
     var groups = mine.slice(0, 4);
     if (mine.length > 4) groups.push({ name: 'その他', amount: mine.slice(4).reduce(function (a, f) { return a + f.amount; }, 0), method: '' });
-    KK.count(numEl, d.summary.fixedTotal != null ? d.summary.fixedTotal : total);
+    KK.count(numEl, !parts && d.summary.fixedTotal != null ? d.summary.fixedTotal : total);
     bar.innerHTML = groups.map(function (g, i) { return '<span class="u472-s" data-c="' + i + '" style="--u472-i:' + i + ';--u472-w:calc(' + (g.amount / (total || 1) * 100).toFixed(2) + '% - 2px)"></span>'; }).join('');
     lg.innerHTML = groups.map(function (g, i) {
       return '<li><button type="button" data-c="' + i + '" data-n="' + esc(g.name) + '" data-v="' + g.amount.toLocaleString('ja-JP') + '円" data-p="' + (g.method ? esc(g.method) : '') + '"><i></i><span>' + esc(g.name) + '</span><span class="u472-sr"> ' + g.amount.toLocaleString('ja-JP') + '円</span></button></li>';
     }).join('');
-    ls.innerHTML = d.fixed.filter(function (f) { return f.amount > 0; }).map(function (f) {
+    ls.innerHTML = parts ? (mine.length ? mine.map(function (f) { return '<li><span class="nm">' + esc(f.name) + '</span><span class="am">' + f.amount.toLocaleString('ja-JP') + '円</span></li>'; }).join('') : '<li><span class="nm">今月の入力はまだありません</span></li>') : d.fixed.filter(function (f) { return f.amount > 0; }).map(function (f) {
       var when = f.start && f.start !== '今から' ? f.start + 'から' : '';
       return '<li><span class="nm">' + esc(f.name) + '<small>' + esc(f.payer) + (f.method ? '・' + esc(f.method) : '') + (when ? '・' + esc(when) : '') + '</small></span><span class="am">' + f.amount.toLocaleString('ja-JP') + '円</span></li>';
     }).join('');
@@ -1518,7 +1595,7 @@ var GNQr = (function () {
   $('editCancel').addEventListener('click', function () { resetForm(); document.dispatchEvent(new CustomEvent('kk:go', { detail: 'home' })); });
 
   function item() {
-    var it = { date: date, amount: amount, payer: '本人', memo: $('memoIn').value.trim() };
+    var it = { date: date, amount: amount, payer: KK.me(), memo: $('memoIn').value.trim() };
     if (type === 'expense') { it.cat = cat; it.method = method; }
     if (type === 'card') it.card = $('cardName').value.trim();
     if (type === 'income') it.kind = kind;
@@ -1608,8 +1685,8 @@ var GNQr = (function () {
     list.innerHTML = rec.map(function (it, i) {
       shown[it.id] = 1;
       if (prev && !prev[it.id]) fresh[it.id] = 1;
-      var plus = it.sheet === 'income', bal = it.sheet === 'balance';
-      return '<li data-id="' + esc(it.id) + '"' + (fresh[it.id] ? ' class="is-new"' : '') + '><button class="press" type="button" data-i="' + i + '"><span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + KK.SHEET_LABEL[it.sheet] + '・' + esc((it.date || '').slice(5).replace('-', '/')) + (it.payer && it.payer !== '本人' ? '・' + esc(it.payer) : '') + (it.pending ? '・<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span></button></li>';
+      var own = (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance';
+      return '<li data-id="' + esc(it.id) + '"' + (fresh[it.id] ? ' class="is-new"' : '') + '>' + (own ? '<button class="press" type="button" data-i="' + i + '">' : '<div class="rec-o">') + '<span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + KK.SHEET_LABEL[it.sheet] + '・' + esc((it.date || '').slice(5).replace('-', '/')) + (own ? '' : '・パートナー') + (it.pending ? '・<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span>' + (own ? '</button>' : '</div>') + '</li>';
     }).join('');
     [].forEach.call(list.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { openEdit(rec[+b.dataset.i]); }); });
     var cards = {}; rec.forEach(function (it) { if (it.card) cards[it.card] = 1; });
@@ -1617,19 +1694,37 @@ var GNQr = (function () {
     months(d);
   }
   function months(d) {
-    var body = $('monthBody'), yr = $('yrRow');
+    var body = $('monthBody'), yr = $('yrRow'), both = KK.both(), list = !d ? [] : both ? (d.both ? d.both.months : []) : d.months;
+    $('monthHead').innerHTML = (both ? ['月', '自分', 'パートナー', '合計'] : ['月', '予定', '実際', '差']).map(function (x) { return '<th scope="col">' + x + '</th>'; }).join('');
     if (!d) { body.innerHTML = '<tr><td colspan="4" class="muted">つながると、ここに月ごとの表が出ます。</td></tr>'; yr.innerHTML = ''; return; }
-    var years = []; d.months.forEach(function (m) { var y = m.m.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
+    var years = []; list.forEach(function (m) { var y = m.m.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
     if (!year || years.indexOf(year) < 0) year = (d.summary.month || '').slice(0, 4) || years[0];
     yr.innerHTML = years.map(function (y) { return '<button class="ch press" type="button" aria-pressed="' + (y === year) + '">' + y + '年</button>'; }).join('');
     [].forEach.call(yr.children, function (b) { b.addEventListener('click', function () { year = b.textContent.slice(0, 4); months(d); }); });
-    body.innerHTML = d.months.filter(function (m) { return m.m.slice(0, 4) === year; }).map(function (m) {
+    body.innerHTML = list.filter(function (m) { return m.m.slice(0, 4) === year; }).map(function (m) {
+      var now = '<tr' + (m.m === d.summary.month ? ' class="is-now"' : '') + '><td>' + esc(m.m.slice(5)) + '月</td>', cell = function (v) { return '<td>' + (v ? KK.yen(v) : '<span class="muted">—</span>') + '</td>'; };
+      if (both) { var a = m.me, b = m.partner; if (KK.me() === '彼女') { a = m.partner; b = m.me; } return now + cell(a) + cell(b) + cell(a + b) + '</tr>'; }
       var diff = m.total ? m.plan - m.total : null, pct = m.plan ? Math.min(100, (m.total || 0) / m.plan * 100) : 0;
-      return '<tr' + (m.m === d.summary.month ? ' class="is-now"' : '') + '><td>' + esc(m.m.slice(5)) + '月</td><td>' + KK.yen(m.plan) + '</td><td>' + (m.total ? KK.yen(m.total) : '<span class="muted">—</span>') + '<span class="bar" aria-hidden="true"><i class="' + (diff != null && diff < 0 ? 'over' : '') + '" style="width:0" data-w="' + pct.toFixed(1) + '"></i></span></td><td class="' + (diff == null ? '' : diff >= 0 ? 'up' : 'dn') + '">' + (diff == null ? '<span class="muted">—</span>' : (diff >= 0 ? '+' : '−') + KK.yen(Math.abs(diff))) + '</td></tr>';
+      return now + '<td>' + KK.yen(m.plan) + '</td><td>' + (m.total ? KK.yen(m.total) : '<span class="muted">—</span>') + '<span class="bar" aria-hidden="true"><i class="' + (diff != null && diff < 0 ? 'over' : '') + '" style="width:0" data-w="' + pct.toFixed(1) + '"></i></span></td><td class="' + (diff == null ? '' : diff >= 0 ? 'up' : 'dn') + '">' + (diff == null ? '<span class="muted">—</span>' : (diff >= 0 ? '+' : '−') + KK.yen(Math.abs(diff))) + '</td></tr>';
     }).join('');
     requestAnimationFrame(function () { [].forEach.call(body.querySelectorAll('.bar i'), function (i) { i.style.width = i.dataset.w + '%'; }); });
   }
   document.addEventListener('kk:data', function (e) { render(e.detail); });
+
+  /* --- 自分／ふたりの切り替え（本人の携帯のホームと月ごと） --- */
+  function whoSw() {
+    var d = KK.view(), sw = $('whoSw'), pill = sw.querySelector('.u039-pill');
+    sw.hidden = !(d && d.both) || (curView !== 'home' && curView !== 'months');
+    [].forEach.call(sw.querySelectorAll('[data-m]'), function (b) {
+      var on = (b.dataset.m === 'both') === KK.both();
+      b.setAttribute('aria-selected', String(on));
+      if (on && !sw.hidden) { pill.style.setProperty('--x', b.offsetLeft + 'px'); pill.style.setProperty('--w', b.offsetWidth + 'px'); }
+    });
+  }
+  [].forEach.call($('whoSw').querySelectorAll('[data-m]'), function (b) { b.addEventListener('click', function () { KK.setMode(b.dataset.m); }); });
+  document.addEventListener('kk:data', whoSw);
+  document.addEventListener('kk:view', whoSw);
+  window.addEventListener('resize', whoSw);
 
   /* --- 上の同期ボタンと設定 --- */
   $('syncBtn').addEventListener('click', function () { if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' })); });
@@ -1639,11 +1734,12 @@ var GNQr = (function () {
     $('syncBtn').classList.toggle('is-busy', s.busy); $('syncBtn').classList.toggle('is-ng', s.ng);
     var st = $('connState');
     st.classList.toggle('is-ok', s.connected); st.classList.toggle('is-ng', s.ng);
-    $('connTx').textContent = !KK.cfg() ? 'まだつながっていません' : s.ng ? 'つながりません：' + s.error : s.connected ? 'つながっています' : '確認中';
+    $('connTx').textContent = !KK.cfg() ? 'まだつながっていません' : s.ng ? 'つながりません：' + s.error : s.connected ? (KK.me() === '彼女' ? 'つながっています（パートナー用）' : 'つながっています') : '確認中';
     $('queueTx').textContent = s.queue ? 'この端末に未送信の入力が ' + s.queue + ' 件あります。つながると自動で送ります。' : '';
   });
   $('connBtn').addEventListener('click', function () {
-    var u = $('urlIn').value.trim(), k = $('keyIn').value.trim();
+    var u = $('urlIn').value.trim(), k = $('keyIn').value.trim(), l = KK.readLink(u);
+    if (l) { if (KK.canSwitch(l.who)) KK.connect(l.url, l.key, l.who).then(function () { $('urlIn').value = l.url; $('keyIn').value = ''; }); return; }
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'URL は https://script.google.com/macros/s/…/exec の形です', ng: true } })); return; }
     if (!k) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '合言葉を入れてください', ng: true } })); return; }
     KK.connect(u, k).then(function () { $('keyIn').value = ''; });
@@ -1662,8 +1758,16 @@ var GNQr = (function () {
     $('qrImg').innerHTML = GNQr.svg(l); $('qrBox').hidden = false; $('qrClose').focus();
   });
   $('qrClose').addEventListener('click', hideQr);
-  document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') hideQr(); });
-  $('offBtn').addEventListener('click', function () { hideQr(); KK.disconnect(); $('urlIn').value = ''; });
+  function hidePqr() { $('pqrBox').hidden = true; $('pqrImg').innerHTML = ''; }
+  $('pqrBtn').addEventListener('click', function () {
+    var b = $('pqrBtn'), ng = function (t) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: t, ng: true } })); };
+    if (!KK.cfg()) { ng('先にこの端末をスプレッドシートとつないでください'); return; }
+    b.disabled = true;
+    KK.partnerLink().then(function (l) { if (curView !== 'set') return; hideQr(); $('pqrImg').innerHTML = GNQr.svg(l); $('pqrBox').hidden = false; $('pqrClose').focus(); }, function (e) { ng(e instanceof TypeError ? 'つながりません' : e.message); }).then(function () { b.disabled = false; });
+  });
+  $('pqrClose').addEventListener('click', hidePqr);
+  document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') { hideQr(); hidePqr(); } });
+  $('offBtn').addEventListener('click', function () { hideQr(); hidePqr(); KK.disconnect(); $('urlIn').value = ''; });
 
 
   /* --- 画面の明るさ --- */
