@@ -16,7 +16,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 6;
+var VERSION = 7;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -255,6 +255,11 @@ function readAll_() {
   try {
     var pre = pre_(ss);
     me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME);
+    /* 貯金の推計にも、入れた賞与の月の労金預金を足す（最後の残高のあとの分だけ） */
+    me.sync.forEach(function (x) {
+      if (!x.rokin || !rows.some(function (it) { return it.sheet === 'income' && it.kind === '賞与' && it.payer === ME && it.date.slice(0, 7).replace('-', '/') === x.m && it.date > me.summary.lastBalanceDate; })) return;
+      me.summary.estimate += x.rokin; me.summary.incomeAfter += x.rokin;
+    });
     partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER);
     jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
   } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
@@ -303,7 +308,8 @@ function partner_(ss, rows, labels, month) {
 
 /* ===== 同期：実績がある区分は実績、ない区分はシミュの見込みで、月末残高を計算し直す =====
    ・口座：前の月末＋入金−出金。「残高」に実際の残高があれば、そこを新しいスタートにする
-   ・天引き：賞与から引かれて別の口座に積み立てる分（財形・労金預金）。「残高」には入っていない前提
+   ・労金預金：賞与から引かれるが、口座（ろうきん）に入るので口座のお金に数える。「賞与」には振込額だけを入れるので、労金預金は「前提」シートの額を足す
+   ・天引き：口座の外に積み立てる分（財形など）。「残高」には入っていない前提。「投資の評価額」に「財形など」があれば、その月末をその額に合わせる
    ・NISA：積立を足していく。「投資の評価額」に NISA があれば、その月末をその額に合わせる
    ・個別株：最後に入れた評価額のまま横ばいで置く（値上がりは見込まない）。NISA と同じく、すぐ使えるお金には数えない
    ・月末残高（end）＝口座＋天引き。実績が 1 件もなければ、シミュの月末残高と同じになる */
@@ -319,7 +325,8 @@ function pre_(ss) {
 function syncSim_(sim, rows, fx, pre, labels, month, who) {
   var mine = who === ME, share = pre('本人の負担割合（初期費用・家電家具・食費など）');
   var need = function (item, i) { var v = sim(item, i); if (v === null || isNaN(v)) throw new Error('「' + who + '」に「' + item + '」がありません'); return v; };
-  var held = mine ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0;
+  var kept = mine ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0; /* 振込額のほかに貯金に増える分（労金預金＋財形） */
+  var outside = mine ? pre('冬賞与：ろうきん財形') : 0;
   var endRow = who + 'の月末残高';
   /* その月の固定費のうち、cond に合う分 */
   var fixed = function (i, cond) {
@@ -341,7 +348,7 @@ function syncSim_(sim, rows, fx, pre, labels, month, who) {
     var pick = function (test) { return its.filter(test); };
     var kind = function (ks) { return pick(function (it) { return it.sheet === 'income' && ks.indexOf(it.kind || 'その他') >= 0; }); };
     var salary = need(mine ? '給与の手取り' : '給与の手取り（産休・育休中は給付金）', i) + (mine ? need('11月分給与・還付（未入金なら）', i) : 0);
-    var bonus = need(mine ? '賞与（7月・12月、貯金に増える額）' : '賞与（7月・12月）', i), hold = Math.min(held, bonus);
+    var bonus = need(mine ? '賞与（7月・12月、貯金に増える額）' : '賞与（7月・12月）', i), keep = Math.min(kept, bonus), hold = Math.min(outside, keep), rokin = keep - hold;
     var extra = mine ? 0 : need('臨時の収入（金額を入力）', i);
     var card = need('クレカ・生活費（固定費以外）', i);
     var cash = need('その他の支出', i) + need('毎月の娯楽費', i) - need('臨時の娯楽・出費（金額を入力）', i);
@@ -353,7 +360,8 @@ function syncSim_(sim, rows, fx, pre, labels, month, who) {
     /* カードの請求額には、カード払いの固定費と「うちNISA」が入っている。請求が入ったら見込みの側からは外す */
     var parts = [
       { name: '給料', plan: salary, its: kind(['給料']), sign: 1 },
-      { name: '賞与', plan: bonus - hold, its: kind(['賞与']), sign: 1 },
+      { name: '賞与', plan: bonus - keep, its: kind(['賞与']), sign: 1 },
+      { name: '労金預金（賞与から）', plan: rokin, its: [], follow: kind(['賞与']), sign: 1 },
       { name: '臨時の収入', plan: extra, its: kind(['臨時収入', 'その他']), sign: 1 },
       { name: 'カード請求', plan: card - fixCard, its: bills, sign: -1 },
       { name: '現金・臨時の出費', plan: cash, its: pick(function (it) { return it.sheet === 'expense'; }), sign: -1, grows: true },
@@ -367,19 +375,21 @@ function syncSim_(sim, rows, fx, pre, labels, month, who) {
       var after = from ? p.its.filter(function (it) { return it.date > from; }) : p.its, past = from && +from.slice(8) > CUT_DAY;
       /* 今月とこの先の現金は、使った分が見込みを超えるまで見込みのまま（月の途中で残りを使わないことにしない） */
       if (p.grows && m >= month && !past) return Math.min(p.plan - (sum(p.its) - sum(after)), sum(after));
+      /* 労金預金は賞与と同じ日に入る */
+      if (from && p.follow && p.follow.length) return p.follow.some(function (it) { return it.date > from; }) ? p.plan : 0;
       return p.its.length ? sum(after) : past ? 0 : p.plan;
     };
     var total = function (from) { return parts.reduce(function (a, p) { return a + flow(p, from); }, 0); };
-    var calc = bank + total(''), real = latest('balance', m), worth = latest('asset', m, 'NISA'), shares = latest('asset', m, '個別株');
+    var calc = bank + total(''), real = latest('balance', m), worth = latest('asset', m, 'NISA'), shares = latest('asset', m, '個別株'), zaikei = latest('asset', m, '財形など');
     bank = real ? real.amount + total(real.date) : calc;
-    saved += hold;
+    saved = zaikei ? zaikei.amount : saved + hold;
     nisa = worth ? worth.amount : nisa + (nisaIn || nisaPlan);
     if (shares) stock = shares.amount;
     return {
-      m: m, end: Math.round(bank + saved), bank: Math.round(bank), saved: Math.round(saved), nisa: Math.round(nisa), stock: stock,
+      m: m, end: Math.round(bank + saved), bank: Math.round(bank), saved: Math.round(saved), rokin: Math.round(rokin), nisa: Math.round(nisa), stock: stock,
       gap: real ? Math.round(bank - calc) : null, realDate: real ? real.date : '', nisaReal: !!worth, nisaPlan: Math.round(nisaPlan),
       parts: m === month ? parts.map(function (p) { return { name: p.name, plan: Math.round(p.plan), value: Math.round(flow(p, '')), real: !!p.its.length }; }) : undefined,
-      real: !!(real || worth || shares || parts.some(function (p) { return p.its.length; }))
+      real: !!(real || worth || shares || zaikei || parts.some(function (p) { return p.its.length; }))
     };
   });
 }

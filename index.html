@@ -370,7 +370,7 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
       <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" list="cardList" autocomplete="off" placeholder="例：楽天カード"><datalist id="cardList"></datalist></div>
       <div class="fld" id="f-nisa" hidden><span class="lb" id="nisaLb"></span><div class="row" id="nisaRow" role="group" aria-labelledby="nisaLb"></div></div>
       <div class="fld" id="f-pot" hidden><span class="lb">どの残高</span><div class="row" id="potRow"></div></div>
-      <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div></div>
+      <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div><p class="hint" id="bonusHint" hidden></p></div>
       <div class="fld" id="f-method"><span class="lb">支払い方法</span><div class="row" id="methodRow"></div></div>
       <div class="fld"><span class="lb" id="dateLb">日付</span><div class="row"><button class="ch press" type="button" data-day="0">今日</button><button class="ch press" type="button" data-day="-1">昨日</button><input class="inp" type="date" id="dateIn" aria-labelledby="dateLb"></div></div>
       <div class="fld"><label for="memoIn">メモ（なくても大丈夫）</label><input class="inp" id="memoIn" autocomplete="off" maxlength="100"></div>
@@ -484,7 +484,7 @@ window.KK = (function () {
   /* 相手の分も入れたり直したりできるか（Code.gs の版 5 から） */
   function proxy() { return !!(data && data.both && data.version >= 5); }
   /* 実績とシミュの同期が届いているか（Code.gs の版 6 から）。NISA の入力も同じ版から */
-  function synced() { return !!(data && data.version >= 6); }
+  function synced(v) { return !!(data && data.version >= (v || 6)); }
   function select(v) { chosen = v; try { localStorage.setItem('kk-sel', v); } catch (e) {} mark(); emit('kk:data', view()); }
 
   function view() {
@@ -1040,8 +1040,8 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   var num = root.querySelector('.u035-num'), real = root.querySelector('.u035-real'), sub = root.querySelector('.u035-sub');
   var what = root.querySelector('.u035-what'), catEl = root.querySelector('.u035-cat');
   var yen = 0, prev = '', help = '';
-  var HELP = { expense: '現金や電子マネーなど、クレカ以外で払ったもの', card: '確定した請求額を、引き落とし日で1回だけ', income: '口座に入った金額（給料・賞与など）', balance: '今の口座の実際の残高。NISA・株・財形・労金預金は入れない', asset: '証券口座に出ている、今の評価額。月に1回くらい' };
-  var NAME = { expense: '支出', card: 'カード請求', income: '収入', balance: '残高', asset: '投資の評価額' };
+  var HELP = { expense: '現金や電子マネーなど、クレカ以外で払ったもの', card: '確定した請求額を、引き落とし日で1回だけ', income: '口座に入った金額（給料・賞与など）', balance: '今の口座の実際の残高。労金預金は入れて、NISA・株・財形は入れない', asset: '今の評価額や残高。月に1回くらい' };
+  var NAME = { expense: '支出', card: 'カード請求', income: '収入', balance: '残高', asset: '投資・積立の額' };
   function draw() {
     var s = yen ? yen.toLocaleString('ja-JP') : '0';
     var p = prev, off = s.length - p.length;
@@ -1623,12 +1623,18 @@ var GNQr = (function () {
     [].forEach.call(el.children, function (b) { b.addEventListener('click', function () { [].forEach.call(el.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); }); onPick(b.textContent); }); });
   }
   chipRow($('methodRow'), METHODS, method, function (v) { method = v; });
-  chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; });
-  /* 残高のタブで、口座・NISA・個別株のどれを入れるか。NISA と個別株は「投資の評価額」シートに入る */
-  var POTS = ['口座の残高', 'NISA', '個別株'], pot = 'NISA';
+  chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; bonusHint(); });
+  /* 賞与は振込額だけを入れる。労金預金に回る分は Code.gs が足す（版 7 から） */
+  function bonusHint() {
+    var d = KK.view(), P = d && d.persons[KK.side(payer())], m = P && P.sync && P.sync.filter(function (x) { return x.m === KK.monthKey(date); })[0], n = m && m.rokin;
+    $('bonusHint').hidden = type !== 'income' || kind !== '賞与' || !n;
+    $('bonusHint').textContent = n ? '振込額だけを入れてください。労金預金の ' + KK.yen(n) + '円は自動で足します。' : '';
+  }
+  /* 残高のタブで、口座・NISA・個別株・財形などのどれを入れるか。ほかの3つは「投資の評価額」シートに入る */
+  var POTS = ['口座の残高', 'NISA', '個別株', '財形など'], pot = 'NISA';
   function potRow() {
     $('f-pot').hidden = !(type === 'balance' || type === 'asset') || !KK.synced() || !!editing;
-    chipRow($('potRow'), POTS, type === 'asset' ? pot : POTS[0], function (v) { if (v !== POTS[0]) pot = v; document.dispatchEvent(new CustomEvent('kk:type', { detail: v === POTS[0] ? 'balance' : 'asset' })); });
+    chipRow($('potRow'), KK.synced(7) ? POTS : POTS.slice(0, 3), type === 'asset' ? pot : POTS[0], function (v) { if (v !== POTS[0]) pot = v; document.dispatchEvent(new CustomEvent('kk:type', { detail: v === POTS[0] ? 'balance' : 'asset' })); });
   }
   /* カードの請求に NISA の積立が入っているか。額は固定費シートの積立額。請求額より大きければ「いいえ」 */
   var nisaPick = '';
@@ -1649,7 +1655,7 @@ var GNQr = (function () {
   function setDate(v) {
     date = v; $('dateIn').value = v;
     document.querySelectorAll('[data-day]').forEach(function (b) { b.setAttribute('aria-pressed', String(KK.today(+b.dataset.day) === v)); });
-    nisaRow();
+    nisaRow(); bonusHint();
   }
   document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
   $('dateIn').addEventListener('change', function () { if ($('dateIn').value) setDate($('dateIn').value); });
@@ -1660,7 +1666,7 @@ var GNQr = (function () {
     $('f-card').hidden = t !== 'card';
     $('f-kind').hidden = t !== 'income';
     $('dateLb').textContent = t === 'card' ? '引き落とし日' : '日付';
-    potRow(); nisaRow();
+    potRow(); nisaRow(); bonusHint();
   }
   document.addEventListener('kk:type', function (e) { var changed = e.detail !== type; applyType(e.detail); if (changed && !editing) setDate(KK.today(0)); });
   document.addEventListener('kk:amount', function (e) { amount = e.detail; nisaRow(); });
@@ -1677,10 +1683,10 @@ var GNQr = (function () {
   function payer() { return KK.proxy() && forWho || KK.me(); }
   $('whoRow').addEventListener('click', function (e) {
     var b = e.target.closest('[data-w]'); if (!b) return;
-    forWho = b.dataset.w; saveTx(); nisaRow();
+    forWho = b.dataset.w; saveTx(); nisaRow(); bonusHint();
     $('whoRow').querySelector('[data-w="' + forWho + '"]').focus({ preventScroll: true });
   });
-  document.addEventListener('kk:data', function () { saveTx(); potRow(); nisaRow(); });
+  document.addEventListener('kk:data', function () { saveTx(); potRow(); nisaRow(); bonusHint(); });
   function resetForm() {
     editing = null; forWho = ''; nisaPick = '';
     if (type === 'asset') document.dispatchEvent(new CustomEvent('kk:type', { detail: 'balance' }));
@@ -1699,7 +1705,7 @@ var GNQr = (function () {
     document.dispatchEvent(new CustomEvent('kk:type', { detail: it.sheet }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: it.amount }));
     if (it.sheet === 'expense') { document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: it.cat })); method = it.method || METHODS[0]; chipRow($('methodRow'), METHODS, method, function (v) { method = v; }); }
-    if (it.sheet === 'income') { kind = it.kind || KINDS[0]; chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; }); }
+    if (it.sheet === 'income') { kind = it.kind || KINDS[0]; chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; bonusHint(); }); }
     $('cardName').value = it.card || '';
     $('memoIn').value = it.memo || '';
     setDate(it.date || KK.today(0));
@@ -1715,7 +1721,7 @@ var GNQr = (function () {
     if (type === 'asset') it.kind = pot;
     return it;
   }
-  function label(it, t) { return t === 'expense' ? (it.cat || '支出') : t === 'card' ? 'カード請求' + (it.card ? '（' + it.card + '）' : '') : t === 'income' ? (it.kind || '収入') : t === 'asset' ? (it.kind || '投資') + 'の評価額' : '残高'; }
+  function label(it, t) { return t === 'expense' ? (it.cat || '支出') : t === 'card' ? 'カード請求' + (it.card ? '（' + it.card + '）' : '') : t === 'income' ? (it.kind || '収入') : t === 'asset' ? (it.kind || '投資') + (it.kind === '財形など' ? 'の残高' : 'の評価額') : '残高'; }
   $('saveBtn').addEventListener('click', function () {
     if (!amount) { document.dispatchEvent(new CustomEvent('kk:amount-shake')); return; }
     if (type === 'expense' && !cat) { document.dispatchEvent(new CustomEvent('kk:cat-shake')); return; }
@@ -1825,7 +1831,7 @@ var GNQr = (function () {
     $('syH').textContent = (sc === 'all' ? 'ふたり' : KK.name(who)) + 'の' + cur.slice(5).replace(/^0/, '') + '月末の見込み';
     KK.count($('syTotal'), sum('end') + sum('nisa') + sum('stock'));
     $('syAll').textContent = sum('nisa') + sum('stock') + sum('saved') ? '　資産の合計' : '';
-    var pots = [['口座', 'bank', 'すぐ使えるお金'], ['天引きの積立', 'saved', '財形・労金預金。シミュを始めてからの分'], ['NISA', 'nisa', now.some(function (x) { return x.nisaReal; }) ? '入れた評価額から' : '評価額と積立の合計'], ['個別株', 'stock', '入れた評価額のまま。値上がりは見込まない']];
+    var pots = [['口座', 'bank', 'すぐ使えるお金'], ['天引きの積立', 'saved', '財形など、口座の外の分'], ['NISA', 'nisa', now.some(function (x) { return x.nisaReal; }) ? '入れた評価額から' : '評価額と積立の合計'], ['個別株', 'stock', '入れた評価額のまま。値上がりは見込まない']];
     $('syPots').innerHTML = pots.filter(function (p) { return p[1] === 'bank' || sum(p[1]); }).map(function (p) { return '<li><span class="nm">' + p[0] + (p[2] ? '<small>' + p[2] + '</small>' : '') + '</span><span class="am">' + signed(sum(p[1])) + '</span></li>'; }).join('');
     var gap = sum('gap');
     $('syGap').hidden = !gap;
