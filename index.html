@@ -1608,9 +1608,15 @@ var GNQr = (function () {
   document.addEventListener('kk:amount', function (e) { amount = e.detail; });
   document.addEventListener('kk:cat', function (e) { cat = e.detail; });
 
+  /* 保存ボタンに、だれの分として入るかを出す（名前がまだ読めないときは「保存」だけ） */
+  function saveTx() {
+    var d = KK.view(), named = d && d.names && d.names[KK.side(KK.me())];
+    $('saveBtn').textContent = editing ? '直して保存' : named ? KK.name(KK.me()) + 'の分として保存' : '保存';
+  }
+  document.addEventListener('kk:data', saveTx);
   function resetForm() {
     editing = null;
-    $('editBar').hidden = true; $('delBtn').hidden = true; $('saveBtn').textContent = '保存';
+    $('editBar').hidden = true; $('delBtn').hidden = true; saveTx();
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: type, lock: false } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
     document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: '' }));
@@ -1629,7 +1635,7 @@ var GNQr = (function () {
     $('cardName').value = it.card || '';
     $('memoIn').value = it.memo || '';
     setDate(it.date || KK.today(0));
-    $('editBar').hidden = false; $('delBtn').hidden = false; $('saveBtn').textContent = '直して保存';
+    $('editBar').hidden = false; $('delBtn').hidden = false; saveTx();
   }
   $('editCancel').addEventListener('click', function () { resetForm(); document.dispatchEvent(new CustomEvent('kk:go', { detail: 'home' })); });
 
