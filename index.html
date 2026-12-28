@@ -597,7 +597,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
       <div id="slot-type"></div>
       <div id="slot-amount"></div>
       <div class="fld" id="f-cat"><span class="lb">分類</span><div id="slot-cat"></div></div>
-      <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" autocomplete="off" placeholder="例：楽天カード"><div class="row" id="cardRow" role="group" aria-label="前に使ったカード" style="margin-top:8px" hidden></div></div>
+      <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" autocomplete="off" placeholder="例：楽天カード"><div class="row" id="cardRow" role="group" aria-label="前に使ったカード" style="margin-top:8px" hidden></div><p class="hint" id="cardHint" aria-live="polite" hidden></p></div>
       <div class="fld" id="f-nisa" hidden><span class="lb" id="nisaLb"></span><div class="row" id="nisaRow" role="group" aria-labelledby="nisaLb"></div></div>
       <div class="fld" id="f-pot" hidden><span class="lb">どの残高</span><div class="row" id="potRow"></div></div>
       <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div><p class="hint" id="bonusHint" hidden></p></div>
@@ -815,6 +815,21 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
           <div class="btns" id="plResetF"><button class="btn btn-ghost press" type="button" id="plReset">来月からを元の計算に戻す</button></div>
         </form>
       </div>
+      <div class="panel owner-only" id="cdPanel" hidden>
+        <div id="cdList">
+          <h2>カードの引き落とし日</h2>
+          <p>カード請求を入れるとき、この日付が最初から入ります。押すと変えられます。</p>
+          <ul class="fx" id="cdRows"></ul>
+        </div>
+        <form id="cdForm" hidden novalidate>
+          <div class="fx-h"><h2 id="cdTitle"></h2><button class="ch press" type="button" id="cdBack">やめる</button></div>
+          <div class="fld"><label for="cdClose">締め日（請求額が確定する日）</label><input class="inp" id="cdClose" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1〜31"></div>
+          <div class="fld"><span class="lb">引き落としの月</span><div class="row" id="cdLag" role="group" aria-label="引き落としの月"></div></div>
+          <div class="fld"><label for="cdPay">引き落とし日</label><input class="inp" id="cdPay" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1〜31"></div>
+          <p>月末は 31 と入れます。土日や祝日で日がずれた月は、入力のときに日付を直してください。</p>
+          <div class="btns"><button class="btn btn-main press" type="submit">保存</button></div>
+        </form>
+      </div>
       <div class="panel" id="connPanel">
         <h2>スプレッドシートとつなぐ</h2>
         <div class="state" id="connState"><i aria-hidden="true"></i><span id="connTx">まだつながっていません</span></div>
@@ -937,6 +952,7 @@ window.KK = (function () {
       else if (q.op === 'plan') putPlan(d, q.item);
       else if (q.op === 'event') putEvent(d, q.item);
       else if (q.op === 'big') putBig(d, q.item);
+      else if (q.op === 'cardDay') { if (d.cardDays) { d.cardDays[side(q.item.who)] = q.item.days; d.cardDays.pending = side(q.item.who); } }
       else if (q.op === 'add') { var it = Object.assign({ sheet: q.sheet, created: q.at, pending: true }, q.item, { id: q.id }); list.unshift(it); adjust(d, it, 1); }
       else if (q.op === 'update') { i = find(list, q.id); if (i >= 0) { adjust(d, list[i], -1); Object.assign(list[i], q.fields, { pending: true }); adjust(d, list[i], 1); } }
       else if (q.op === 'delete') { i = find(list, q.id); if (i >= 0) { adjust(d, list[i], -1); list.splice(i, 1); } }
@@ -1035,7 +1051,7 @@ window.KK = (function () {
         queue = queue.filter(function (q) { return ids.indexOf(q.qid) < 0; });
         save(LS.queue, queue);
         if (res.who && res.who !== me()) { cfg.who = res.who; save(LS.cfg, cfg); }
-        data = { version: res.version, persons: res.persons, joint: res.joint, jointSync: res.jointSync, fixedShare: res.fixedShare, plan: res.plan, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, buys: res.buys, buyBudget: res.buyBudget, big: res.big, events: res.events, flows: res.flows, goals: res.goals, stats: res.stats, at: Date.now() };
+        data = { version: res.version, persons: res.persons, joint: res.joint, jointSync: res.jointSync, fixedShare: res.fixedShare, plan: res.plan, both: res.both, names: res.names, cardDays: res.cardDays, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, buys: res.buys, buyBudget: res.buyBudget, big: res.big, events: res.events, flows: res.flows, goals: res.goals, stats: res.stats, at: Date.now() };
         save(LS.data, data); mark();
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
@@ -1120,6 +1136,7 @@ window.KK = (function () {
     savePlan: function (req) { push({ op: 'plan', sheet: 'plan', id: 'plan', item: req }); },
     saveEvent: function (req) { push({ op: 'event', sheet: 'event', id: 'event', item: req }); },
     saveBig: function (req) { push({ op: 'big', sheet: 'big', id: 'big', item: req }); },
+    saveCardDay: function (req) { push({ op: 'cardDay', sheet: 'cardDay', id: 'cardDay', item: req }); },
     saveFixed: function (req) { push({ op: 'fixed', sheet: 'fixed', id: 'fixed', item: req }); },
     restore: function (sheet, id) { push({ op: 'update', sheet: sheet, id: id, fields: { deleted: false } }); }
   };
@@ -2600,7 +2617,7 @@ var GNQr = (function () {
     curView = v; document.documentElement.dataset.at = v;
     window.scrollTo(0, 0);
     if (v !== 'add' && editing) resetForm();
-    else if (v !== 'add' && forWho) { forWho = ''; saveTx(); }
+    else if (v !== 'add' && forWho) { forWho = ''; saveTx(); dateSet = false; autoDate(); }
     document.dispatchEvent(new CustomEvent('kk:view', { detail: v }));
     if (v === 'home') setTimeout(function () { fresh = {}; }, 1800);
     if (v === 'add') { pad(!editing); amountFocus(); } else padShow();
@@ -2633,10 +2650,10 @@ var GNQr = (function () {
   ['cardName', 'memoIn'].forEach(function (id) { $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && small.matches) { e.preventDefault(); $(id).blur(); pad(true); window.scrollTo(0, 0); } }); });
   /* ボタンの上の 1 行と保存ボタンに、いま入る内容を出す */
   function padTx() {
-    var d = date.split('-'), t = date === KK.today(0) ? '今日' : date === KK.today(-1) ? '昨日' : +d[1] + '月' + +d[2] + '日', memo = $('memoIn').value.trim();
+    var d = date.split('-'), t = type === 'card' ? md(date) : date === KK.today(0) ? '今日' : date === KK.today(-1) ? '昨日' : +d[1] + '月' + +d[2] + '日', memo = $('memoIn').value.trim();
     $('pmBox').hidden = type !== 'expense';
     $('padDate').textContent = type === 'card' ? '引落 ' + t : t; $('padDate').setAttribute('aria-label', $('dateLb').textContent + '：' + t);
-    $('padDate').classList.toggle('has', date !== KK.today(0));
+    $('padDate').classList.toggle('has', type === 'card' || date !== KK.today(0));
     $('padMemo').textContent = memo || 'メモ'; $('padMemo').classList.toggle('has', !!memo);
     $('padSave').classList.toggle('is-ready', !!amount && (type !== 'expense' || !!cat));
   }
@@ -2689,15 +2706,37 @@ var GNQr = (function () {
       nisaPick = v;
     });
   }
+  /* カードの引き落とし日（設定の「カードの引き落とし日」。Code.gs の版 13 から）。
+     n＝0 は、もう締まった中でいちばん新しい請求、1 はその次。決めていなければ null */
+  function bill(who, n) {
+    var d = KK.view(), c = d && d.cardDays && d.cardDays[KK.side(who)]; if (!c) return null;
+    var t = KK.today(0).split('-'), y = +t[0], m = +t[1] - 1;
+    var at = function (k, day) { var e = new Date(y, m + k, 1), last = new Date(y, m + k + 1, 0).getDate(); return e.getFullYear() + '-' + ('0' + (e.getMonth() + 1)).slice(-2) + '-' + ('0' + Math.min(day, last)).slice(-2); };
+    var k = (at(0, c.close) <= KK.today(0) ? 0 : -1) + n;
+    return { close: at(k, c.close), pay: at(k + c.lag, c.pay) };
+  }
+  function md(v) { return +v.slice(5, 7) + '月' + +v.slice(8) + '日'; }
+  /* 日付のボタン：カード請求では今回と次の引き落とし日、ほかでは今日と昨日 */
+  function quick(i) { var b = type === 'card' && bill(payer(), i); return b ? { v: b.pay, t: md(b.pay) } : { v: KK.today(-i), t: i ? '昨日' : '今日' }; }
+  var dayBts = [].slice.call(document.querySelectorAll('[data-day]')), dateSet = false; /* dateSet：日付を自分で選んだか */
+  /* どの請求を入れているか。同じ月の分がもう入っていれば知らせる */
+  function cardHint() {
+    var b = type === 'card' ? [bill(payer(), 0), bill(payer(), 1)] : [], hit = b.filter(function (x) { return x && x.pay === date; })[0], d = KK.view();
+    var sum = type === 'card' && !editing && d ? (d.recent || []).filter(function (it) { return it.sheet === 'card' && (it.payer || '本人') === payer() && KK.monthKey(it.date) === KK.monthKey(date); }).reduce(function (a, it) { return a + (it.amount || 0); }, 0) : 0;
+    var tx = (hit ? md(hit.close) + (hit.close > KK.today(0) ? 'に締まる分' : 'に締まった分') + '（' + md(hit.pay) + ' 引き落とし）です。' : '') + (sum ? +date.slice(5, 7) + '月の引き落としは、もう ' + KK.yen(sum) + '円 入っています。別のカードなら、このまま足してください。' : '');
+    $('cardHint').hidden = !tx; $('cardHint').textContent = tx;
+  }
   function setDate(v) {
     date = v; $('dateIn').value = v;
-    document.querySelectorAll('[data-day]').forEach(function (b) { b.setAttribute('aria-pressed', String(KK.today(+b.dataset.day) === v)); });
-    nisaRow(); bonusHint(); padTx();
+    dayBts.forEach(function (b, i) { var q = quick(i); b.textContent = q.t; b.setAttribute('aria-pressed', String(q.v === v)); });
+    nisaRow(); bonusHint(); cardHint(); padTx();
   }
-  document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
+  /* 日付を最初の値に戻す。自分で選んだ日付と、直している入力の日付は変えない */
+  function autoDate() { if (editing || dateSet) cardHint(); else if (type === 'card') setDate(quick(0).v); }
+  dayBts.forEach(function (b, i) { b.addEventListener('click', function () { dateSet = true; setDate(quick(i).v); }); });
   KKdate($('dateIn'));
   ['fxWhen', 'fxStart', 'fxEnd', 'plFrom', 'plTo'].forEach(function (id) { KKselect($(id)); });
-  $('dateIn').addEventListener('change', function () { if ($('dateIn').value) setDate($('dateIn').value); });
+  $('dateIn').addEventListener('change', function () { if ($('dateIn').value) { dateSet = true; setDate($('dateIn').value); } });
   function applyType(t) {
     type = t;
     $('f-cat').hidden = t !== 'expense';
@@ -2708,7 +2747,7 @@ var GNQr = (function () {
     $('v-add').dataset.type = t;
     potRow(); nisaRow(); bonusHint(); padTx();
   }
-  document.addEventListener('kk:type', function (e) { var changed = e.detail !== type; applyType(e.detail); if (changed && !editing) setDate(KK.today(0)); });
+  document.addEventListener('kk:type', function (e) { var changed = e.detail !== type; applyType(e.detail); if (changed && !editing) { dateSet = false; setDate(quick(0).v); } });
   document.addEventListener('kk:amount', function (e) { amount = e.detail; nisaRow(); padTx(); });
   document.addEventListener('kk:cat', function (e) { cat = e.detail; padTx(); });
 
@@ -2729,10 +2768,10 @@ var GNQr = (function () {
   function payer() { return KK.proxy() && forWho || KK.me(); }
   $('whoRow').addEventListener('click', function (e) {
     var b = e.target.closest('[data-w]'); if (!b) return;
-    forWho = b.dataset.w; saveTx(); nisaRow(); bonusHint();
+    forWho = b.dataset.w; saveTx(); nisaRow(); bonusHint(); if (type === 'card') dateSet = false; autoDate();
     $('whoRow').querySelector('[data-w="' + forWho + '"]').focus({ preventScroll: true });
   });
-  document.addEventListener('kk:data', function () { saveTx(); potRow(); nisaRow(); bonusHint(); });
+  document.addEventListener('kk:data', function () { saveTx(); potRow(); nisaRow(); bonusHint(); autoDate(); });
   function resetForm() {
     editing = null; forWho = ''; nisaPick = '';
     if (type === 'asset') document.dispatchEvent(new CustomEvent('kk:type', { detail: 'balance' }));
@@ -2742,7 +2781,7 @@ var GNQr = (function () {
     document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: '' }));
     $('memoIn').value = ''; $('cardName').value = ''; cardMark();
     try { setMethod(localStorage.getItem('kk-method') || METHODS[0]); } catch (e) {}
-    setDate(KK.today(0));
+    dateSet = false; setDate(quick(0).v);
   }
   function openEdit(it) {
     editing = it; forWho = it.payer || '本人'; nisaPick = it.sheet === 'card' ? (it.nisa ? 'はい' : 'いいえ') : ''; if (it.sheet === 'asset') pot = it.kind;
@@ -3323,6 +3362,58 @@ var GNQr = (function () {
     $('plAmount').addEventListener('blur', function () { var t = $('plAmount').value.normalize('NFKC').replace(/[,\s円]/g, ''); if (/^\d{1,8}$/.test(t)) $('plAmount').value = (+t).toLocaleString('ja-JP'); });
     /* 今月より後だけを戻す。今月の額は、実額を直接入れてあることがあるので触らない */
     $('plReset').addEventListener('click', function () { if (ed) send(cells(ed).filter(function (c) { return !c.f && c.m > cur; }).map(function (c) { return { m: c.m, v: null }; }), '元の計算に戻しました：' + NAME[ed.item]); });
+    document.addEventListener('kk:data', function (e) { draw(e.detail); });
+    document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') shut(); });
+  })();
+
+  /* --- カードの引き落とし日（設定）。Code.gs の版 13 から --- */
+  (function () {
+    var LAG = ['同じ月', '翌月', '翌々月'], ed = null, lag = 0, hot = '';
+    var toast = function (o) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: o })); };
+    var days = function (w) { var d = KK.view(); return d && d.cardDays && d.cardDays[KK.side(w)] || null; };
+    var day = function (n) { return n === 31 ? '月末' : n + '日'; };
+    function shut() {
+      if (!ed) return;
+      ed = null; $('cdForm').hidden = true; $('cdList').hidden = false;
+      $('cdList').classList.remove('enter-l'); void $('cdList').offsetWidth; $('cdList').classList.add('enter-l');
+    }
+    function draw(d) {
+      var ok = !!d && KK.synced(13) && KK.me() === '本人' && !!d.cardDays;
+      $('cdPanel').hidden = !ok;
+      if (!ok) { shut(); return; }
+      $('cdRows').innerHTML = ['本人', '彼女'].map(function (w) {
+        var c = d.cardDays[KK.side(w)];
+        return '<li' + (hot === w ? ' class="is-new"' : '') + '><button class="press" type="button" data-w="' + w + '"><span class="nm">' + esc(KK.name(w)) + '<small>' + (c ? day(c.close) + 'に確定' : 'まだ決めていません') + (d.cardDays.pending === KK.side(w) ? '・<span class="pend">未送信</span>' : '') + '</small></span><span class="am">' + (c ? '<small>' + LAG[c.lag] + '</small> ' + day(c.pay) : '') + '</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button></li>';
+      }).join('');
+    }
+    function num(id) { var v = $(id).value.normalize('NFKC').replace(/[\s日]/g, ''); return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 31 ? +v : 0; }
+    function shake(el, text) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); el.focus(); toast({ text: text, ng: true }); }
+    function send(w, c, text) {
+      var was = days(w);
+      hot = w; shut(); KK.saveCardDay({ who: w, days: c });
+      $('cdPanel').scrollIntoView({ block: 'start' });
+      setTimeout(function () { hot = ''; }, 1800);
+      toast({ text: text, undo: function () { KK.saveCardDay({ who: w, days: was }); }, undoneText: '元に戻しました' });
+    }
+    $('cdRows').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-w]'); if (!b) return;
+      ed = b.dataset.w; var c = days(ed); lag = c ? c.lag : 1;
+      $('cdTitle').textContent = KK.name(ed) + 'のカード';
+      $('cdClose').value = c ? c.close : ''; $('cdPay').value = c ? c.pay : '';
+      chipRow($('cdLag'), LAG, LAG[lag], function (v) { lag = LAG.indexOf(v); });
+      $('cdList').hidden = true; $('cdForm').hidden = false; $('cdForm').classList.remove('enter-r'); void $('cdForm').offsetWidth; $('cdForm').classList.add('enter-r');
+      $('cdPanel').scrollIntoView({ block: 'start' });
+    });
+    $('cdBack').addEventListener('click', shut);
+    $('cdForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!ed) return;
+      var a = num('cdClose'), b = num('cdPay');
+      if (!a) return shake($('cdClose'), '締め日を 1〜31 で入れてください');
+      if (!b) return shake($('cdPay'), '引き落とし日を 1〜31 で入れてください');
+      if (!lag && b <= a) return shake($('cdPay'), '同じ月なら、引き落とし日は締め日より後にしてください');
+      send(ed, { close: a, lag: lag, pay: b }, '変えました：' + KK.name(ed) + 'は' + LAG[lag] + day(b));
+    });
     document.addEventListener('kk:data', function (e) { draw(e.detail); });
     document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') shut(); });
   })();

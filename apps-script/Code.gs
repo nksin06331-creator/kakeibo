@@ -14,6 +14,7 @@
  * ・「年間イベント」シートは、アプリの「大きな予定」から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
  *   行を見分けるための ID を H 列に付けます
  * ・「前提」シートは、アプリの「大きな予定」から変えたときに、引っ越しと車の項目の値（B 列）だけを書き換えます。自動計算のセルには書きません
+ * ・「アプリ連携メモ」シートは、アプリの設定からカードの締め日と引き落とし日を変えたときに、その行の値（B 列）だけを書き換えます
  * ・ほかのシミュレーションのシート（まとめなど）は読むだけで、書き換えません
  * ・入力の行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
@@ -22,7 +23,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 12;
+var VERSION = 13;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -127,6 +128,7 @@ function apply_(op, who) {
   if (op.sheet === 'plan') return applyPlan_(op.item || {}, who);
   if (op.sheet === 'event') return applyEvent_(op.item || {}, who);
   if (op.sheet === 'big') return applyBig_(op.item || {}, who);
+  if (op.sheet === 'cardDay') return applyCardDay_(op.item || {}, who);
   var def = SHEETS[op.sheet];
   if (!def) throw new Error('sheet');
   var id = String(op.id || (op.item && op.item.id) || '');
@@ -235,6 +237,37 @@ function fixedItem_(p, labels) {
   if (e < 0 && o.end !== 'ずっと') throw new Error('固定費の終わる月');
   if (e >= 0 && s > e) throw new Error('固定費の終わる月が、始まる月より前です');
   return o;
+}
+
+/* ===== カードの締め日と引き落とし日：「アプリ連携メモ」に、人ごとに 1 行の文字で持つ =====
+   例：「10日締め・翌月5日払い」。31 日は月末とみなす（短い月はその月の最後の日） */
+var CARD_LAG = ['同じ月', '翌月', '翌々月'], CARD_LABEL = 'のカードの締め日と引き落とし日';
+
+function cardDay_(text) {
+  var m = String(text).replace(/\s/g, '').replace(/末日?(?=締め|払い)/g, '31日').match(/^(\d{1,2})日締め・(同じ月|翌月|翌々月)の?(\d{1,2})日払い$/);
+  if (!m) return null;
+  var o = { close: +m[1], lag: CARD_LAG.indexOf(m[2]), pay: +m[3] };
+  return o.close >= 1 && o.close <= 31 && o.pay >= 1 && o.pay <= 31 && (o.lag > 0 || o.pay > o.close) ? o : null;
+}
+
+function applyCardDay_(req, who) {
+  if (who !== ME) throw new Error('カードの引き落とし日は本人の端末から変えてください');
+  if (req.who !== ME && req.who !== PARTNER) throw new Error('カードの引き落とし日の人');
+  var text = '';
+  if (req.days) {
+    text = req.days.close + '日締め・' + CARD_LAG[req.days.lag] + req.days.pay + '日払い';
+    if (!cardDay_(text)) throw new Error('カードの締め日か引き落とし日');
+  }
+  var sh = SpreadsheetApp.getActive().getSheetByName('アプリ連携メモ');
+  if (!sh) throw new Error('シート「アプリ連携メモ」がありません');
+  var names = sh.getRange('A1:A40').getValues().map(function (r) { return String(r[0]); }), row = names.indexOf(req.who + CARD_LABEL) + 1;
+  if (!row) { /* 行がなければ、いちばん下に足す（memo_ が読むのは 40 行目まで） */
+    for (row = 40; row > 0 && names[row - 1] === ''; row--);
+    if (++row > 40) throw new Error('「アプリ連携メモ」に空いている行がありません');
+    sh.getRange(row, 1).setValue(req.who + CARD_LABEL);
+  }
+  sh.getRange(row, 2).setNumberFormat('@').setValue(text);
+  return true;
 }
 
 /* ===== 見込み：給料・賞与・生活費などを、選んだ月だけ書き換える =====
@@ -556,13 +589,13 @@ function readAll_() {
   try {
     var pre = pre_(ss);
     fixedShare = pre('本人の負担割合（初期費用・家電家具・食費など）');
-    me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME, memo.monthly[ME] || 0);
+    me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME, memo.monthly[ME] || 0, memo.cardDays.me);
     /* 貯金の推計にも、入れた賞与の月の労金預金を足す（最後の残高のあとの分だけ） */
     me.sync.forEach(function (x) {
       if (!x.rokin || !rows.some(function (it) { return it.sheet === 'income' && it.kind === '賞与' && it.payer === ME && it.date.slice(0, 7).replace('-', '/') === x.m && it.date > me.summary.lastBalanceDate; })) return;
       me.summary.estimate += x.rokin; me.summary.incomeAfter += x.rokin;
     });
-    partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER, memo.monthly[PARTNER] || 0);
+    partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER, memo.monthly[PARTNER] || 0, memo.cardDays.partner);
     jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
   } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
   /* 家具・家電・日用品の予算は、シミュの引っ越しの見込みをそのまま使う */
@@ -574,7 +607,7 @@ function readAll_() {
     flows = flows_(ss, labels); events = eventRows_(ss.getSheetByName(EVENT.name)).filter(function (e) { return e.name !== '' && e.amount !== null; });
     big = big_(ss);
   } catch (err) { console.warn('大きな予定を読めません：' + err); big = events = flows = null; }
-  return { big: big, events: events, flows: flows, goals: goals, stats: stats_(rows), buys: buys, buyBudget: budget, persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+  return { big: big, events: events, flows: flows, goals: goals, stats: stats_(rows), buys: buys, buyBudget: budget, persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, cardDays: memo.cardDays, recent: recent_(rows), both: both };
 }
 
 /* 本人：「月次サマリー」シートの計算をそのまま使う */
@@ -625,7 +658,7 @@ function partner_(ss, rows, labels, month) {
    ・NISA：積立を足していく。「投資の評価額」に NISA があれば、その月末をその額に合わせる
    ・個別株：最後に入れた評価額のまま横ばいで置く（値上がりは見込まない）。NISA と同じく、すぐ使えるお金には数えない
    ・月末残高（end）＝口座＋天引き。実績も毎月の天引き積立もなければ、シミュの月末残高と同じになる */
-var CUT_DAY = 15; /* この日までに入れた残高は給料や引き落としの前、あとなら済んだあととみなす */
+var CUT_DAY = 15; /* この日までに入れた残高は給料や引き落としの前、あとなら済んだあととみなす。カードだけは、引き落とし日が分かればその日で分ける */
 
 /* 「前提」シートを、A 列の項目名で引く */
 function pre_(ss) {
@@ -637,7 +670,7 @@ function pre_(ss) {
 /* 賞与の振込額のほかに貯金に増える分（労金預金＋財形） */
 function kept_(pre, who) { return who === ME ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0; }
 
-function syncSim_(sim, rows, fx, pre, labels, month, who, monthly) {
+function syncSim_(sim, rows, fx, pre, labels, month, who, monthly, cardDay) {
   var mine = who === ME, share = pre('本人の負担割合（初期費用・家電家具・食費など）');
   var need = function (item, i) { var v = sim(item, i); if (v === null || isNaN(v)) throw new Error('「' + who + '」に「' + item + '」がありません'); return v; };
   var kept = kept_(pre, who);
@@ -672,22 +705,25 @@ function syncSim_(sim, rows, fx, pre, labels, month, who, monthly) {
     var other = need('月の増減', i) - (salary + bonus + extra + card + cash + fixAll);
     var bills = pick(function (it) { return it.sheet === 'card'; });
     var nisaIn = bills.reduce(function (a, it) { return a + (it.nisa || 0); }, 0);
+    /* カードは、引き落とし日の前の日までに入れた残高なら、まだ引かれていないとみなす。NISA の積立も、カード払いなら同じ日 */
+    var cardCut = cardDay ? Math.min(cardDay.pay, new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()) - 1 : CUT_DAY;
+    var nisaByCard = nisaPlan > 0 && fixed(i, function (f) { return isNisa(f) && !/クレカ|カード/.test(f.method); }) === 0;
     /* カードの請求額には、カード払いの固定費と「うちNISA」が入っている。請求が入ったら見込みの側からは外す */
     var parts = [
       { name: '給料', plan: salary, its: kind(['給料']), sign: 1 },
       { name: '賞与', plan: bonus - keep, its: kind(['賞与']), sign: 1 },
       { name: '労金預金（賞与から）', plan: rokin, its: [], follow: kind(['賞与']), sign: 1 },
       { name: '臨時の収入', plan: extra, its: kind(['臨時収入', 'その他']), sign: 1 },
-      { name: 'カード請求', plan: card - fixCard, its: bills, sign: -1 },
+      { name: 'カード請求', plan: card - fixCard, its: bills, sign: -1, cut: cardCut },
       { name: '現金・臨時の出費', plan: cash, its: pick(function (it) { return it.sheet === 'expense'; }), sign: -1, grows: true },
-      { name: 'NISAの積立', plan: nisaIn ? 0 : -nisaPlan, its: [], sign: -1 },
+      { name: 'NISAの積立', plan: nisaIn ? 0 : -nisaPlan, its: [], sign: -1, cut: nisaByCard ? cardCut : CUT_DAY },
       { name: 'そのほかの固定費', plan: fixAll + nisaPlan + fixCard, its: [], sign: -1 },
       { name: '引っ越し・行事・車など', plan: other, its: [], sign: 1 }
     ];
     /* from より後の出入り。from がなければ月の全部 */
     var flow = function (p, from) {
       var sum = function (a) { return a.reduce(function (n, it) { return n + p.sign * (it.amount || 0); }, 0); };
-      var after = from ? p.its.filter(function (it) { return it.date > from; }) : p.its, past = from && +from.slice(8) > CUT_DAY;
+      var after = from ? p.its.filter(function (it) { return it.date > from; }) : p.its, past = from && +from.slice(8) > (p.cut === undefined ? CUT_DAY : p.cut);
       /* 今月とこの先の現金は、使った分が見込みを超えるまで見込みのまま（月の途中で残りを使わないことにしない） */
       if (p.grows && m >= month && !past) return Math.min(p.plan - (sum(p.its) - sum(after)), sum(after));
       /* 労金預金は賞与と同じ日に入る */
@@ -735,12 +771,14 @@ function both_(rows, labels, month) {
 
 /* 「アプリ連携メモ」シートの設定：表示名と、パートナーの携帯にも全部出すか */
 function memo_(ss) {
-  var sh = ss.getSheetByName('アプリ連携メモ'), out = { names: { me: '', partner: '' }, share: false, monthly: {} };
+  var sh = ss.getSheetByName('アプリ連携メモ'), out = { names: { me: '', partner: '' }, share: false, monthly: {}, cardDays: { me: null, partner: null } };
   if (!sh) return out;
   sh.getRange('A1:B40').getValues().forEach(function (r) {
     if (r[0] === ME + 'の表示名') out.names.me = String(r[1]).slice(0, 12);
     if (r[0] === PARTNER + 'の表示名') out.names.partner = String(r[1]).slice(0, 12);
     [ME, PARTNER].forEach(function (w) { if (r[0] === w + 'の毎月の天引き積立') out.monthly[w] = Math.max(0, Number(r[1]) || 0); });
+    if (r[0] === ME + CARD_LABEL) out.cardDays.me = cardDay_(r[1]);
+    if (r[0] === PARTNER + CARD_LABEL) out.cardDays.partner = cardDay_(r[1]);
     if (r[0] === PARTNER + 'の携帯にも全部出す') out.share = String(r[1]).trim() === 'はい';
   });
   return out;
