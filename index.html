@@ -182,7 +182,10 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .ch[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
 .inp{width:100%;height:48px;padding:0 14px;border:0;border-radius:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);font-size:16px;transition:box-shadow .2s}
 .inp:focus{box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--acc-ring);outline:none}
-input[type="date"].inp{flex:1;min-width:140px;width:auto}
+.dt-in{display:none}
+.dt{display:flex;align-items:center;gap:8px;flex:1;min-width:max-content;width:auto;text-align:left;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dt[aria-expanded="true"]{box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--acc-ring)}
 .btns{display:flex;gap:8px;margin-top:24px}
 .btn{flex:1;height:52px;border:0;border-radius:999px;font-size:16px;font-weight:700}
 .btn-main{background:var(--acc);color:var(--acc-ink);box-shadow:0 10px 24px -10px var(--acc-ring)}
@@ -1463,6 +1466,221 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
 })();
 </script>
 
+<!-- Lucian UX/UI Prompt #431 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#431 -->
+<!-- 変更点：ブラウザ標準のカレンダーの代わりに、日付の欄（input type="date"）から開く。スマホは画面の下から出し、PC は中央に出す。
+     マスを 48px に広げ、固定の幅と、過ぎた日・4 か月先より先を選べない決まりを外した。日を押すと印がばねで動き、そのまま閉じる（1 回で決まる）。
+     左右になぞっても月が変わる。年月を押すと 12 か月の一覧になり、離れた月へ飛べる。「今日」を足した。曜日は日曜を赤、土曜を青に。
+     元の input は隠して値の入れ物として残し、選ぶと change を出す。使う側は KKdate(input) を 1 回呼ぶ。input の min・max があれば従う。文字は 12〜16px、太さ 500/700。 -->
+<style>
+.u431{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(17,17,17,.36);opacity:0;visibility:hidden;transition:opacity .25s var(--ux-ease),visibility 0s .25s}
+.u431.is-open{opacity:1;visibility:visible;transition:opacity .25s var(--ux-ease),visibility 0s}
+.u431-c{width:100%;max-width:384px;padding:16px;border-radius:24px;background:var(--ux-surface);box-shadow:var(--sh-3);outline:none;transform:translateY(16px) scale(.96);transition:transform .45s var(--soft);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.u431.is-open .u431-c{transform:none}
+.u431-hd{display:flex;align-items:center;gap:4px;height:44px}
+.u431-ym{display:flex;align-items:center;gap:8px;height:44px;margin-right:auto;padding:0 12px;border:0;border-radius:12px;background:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.u431-ym:hover{background:var(--ux-surface-2)}
+.u431-ym i{width:8px;height:8px;border:solid var(--ux-ink-3);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--soft)}
+.u431-ym[aria-expanded="true"] i{transform:translateY(2px) rotate(225deg)}
+.u431-nav{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--ux-ink-2)}
+.u431-nav:hover{background:var(--ux-surface-2);color:var(--ux-ink)}
+.u431-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u431-wk,.u431-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.u431-wk{margin-top:8px}
+.u431-wk span{display:grid;place-items:center;height:28px;font-size:12px;font-weight:500;color:var(--ux-ink-3)}
+.u431-gw{position:relative;height:288px;overflow:hidden}
+.u431-g{position:relative;grid-template-rows:repeat(6,48px)}
+.u431-g.is-l{animation:u431-l .42s cubic-bezier(.25,1,.4,1)}
+.u431-g.is-r{animation:u431-r .42s cubic-bezier(.25,1,.4,1)}
+@keyframes u431-l{from{opacity:0;transform:translateX(44px)}}
+@keyframes u431-r{from{opacity:0;transform:translateX(-44px)}}
+.u431-sel{position:absolute;left:0;top:0;width:var(--sz,44px);height:var(--sz,44px);border-radius:50%;background:var(--ux-accent);box-shadow:0 6px 14px -6px var(--ux-accent);transform:translate(var(--sx,0px),var(--sy,0px)) scale(var(--ss,0));transition:transform .4s cubic-bezier(.3,1.45,.5,1);pointer-events:none}
+.u431-sel.is-jump{transition:none}
+.u431-d{position:relative;z-index:1;place-self:center;width:min(44px,100%);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ux-ink);transition:color .2s var(--ux-ease),background-color .15s}
+.u431 .is-sun{color:var(--ux-danger)}
+.u431 .is-sat{color:var(--ux-accent)}
+@media(hover:hover){.u431-d:hover:not(:disabled):not([aria-pressed="true"]){background:var(--ux-surface-2)}}
+.u431-d:active:not(:disabled):not([aria-pressed="true"]){background:var(--ux-surface-2)}
+.u431 :disabled{opacity:.35;cursor:default}
+.u431-d[aria-current="date"]{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--ux-line-2)}
+.u431 .u431-d[aria-pressed="true"]{color:var(--ux-accent-ink);font-weight:700;box-shadow:none;transition:color .2s var(--ux-ease) .08s}
+.u431-ms{display:grid;grid-template-columns:repeat(3,1fr);align-content:center;gap:12px 8px;height:324px}
+.u431-m{height:60px;padding:0;border:0;border-radius:12px;background:var(--ux-page);font-size:16px;font-weight:500}
+.u431-m[aria-current="date"]{box-shadow:inset 0 0 0 1.5px var(--ux-line-2);font-weight:700}
+.u431-m[aria-pressed="true"]{background:var(--ux-accent);color:var(--ux-accent-ink);font-weight:700}
+.u431-ft{display:flex;gap:8px;margin-top:8px}
+.u431-ft button{flex:1;height:48px;border:0;border-radius:999px;background:var(--ux-surface-2);font-size:14px;font-weight:500}
+.u431 :is(.u431-d,.u431-m,.u431-nav,.u431-ym):focus-visible{outline:2px solid var(--ux-accent);outline-offset:-1px}
+.u431 .u431-d[aria-pressed="true"]:focus-visible{outline-offset:2px}
+@media(max-width:767px){
+  .u431{place-items:end center;padding:0}
+  .u431-c{max-width:480px;padding:12px 12px calc(16px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;transform:translateY(100%)}
+}
+@media(max-height:480px){.u431{overflow-y:auto}}
+</style>
+<div class="ux u431">
+  <div class="u431-c" role="dialog" aria-modal="true" aria-label="日付を選ぶ" tabindex="-1">
+    <div class="u431-hd"><button type="button" class="u431-ym press" aria-expanded="false"><span aria-live="polite"></span><i aria-hidden="true"></i></button><button type="button" class="u431-nav press"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" class="u431-nav press"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
+    <div class="u431-days">
+      <div class="u431-wk" aria-hidden="true"></div>
+      <div class="u431-gw"><i class="u431-sel" aria-hidden="true"></i><div class="u431-g" role="group"></div></div>
+    </div>
+    <div class="u431-ms" role="group" aria-label="月" hidden></div>
+    <div class="u431-ft"><button type="button" class="u431-no press">閉じる</button><button type="button" class="u431-td press">今日にする</button></div>
+  </div>
+</div>
+<script>
+window.KKdate = (function () {
+  var root = document.currentScript.previousElementSibling;
+  var q = function (s) { return root.querySelector(s); };
+  var card = q('.u431-c'), ym = q('.u431-ym'), navs = root.querySelectorAll('.u431-nav'), days = q('.u431-days'), ms = q('.u431-ms');
+  var grid = q('.u431-g'), selEl = q('.u431-sel'), td = q('.u431-td');
+  var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var WD = '日月火水木金土', input = null, btn = null, sel = null, view = null, today = null, byMonth = false, closing = 0;
+
+  function parse(v) { var a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return a ? new Date(+a[1], a[2] - 1, +a[3]) : null; }
+  function str(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function same(a, b) { return !!a && !!b && str(a) === str(b); }
+  function ok(d) { var v = str(d); return !(input.min && v < input.min) && !(input.max && v > input.max); }
+  function long(d) { return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WD[d.getDay()] + '）'; }
+  /* 日付の欄に出す文字。今年でなければ年も出す（スマホの幅に収まるよう / で区切る） */
+  function short(d) { return (d.getFullYear() === new Date().getFullYear() ? (d.getMonth() + 1) + '月' + d.getDate() + '日' : d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate()) + '（' + WD[d.getDay()] + '）'; }
+  function inView(d) { return !!d && d.getFullYear() === view.getFullYear() && d.getMonth() === view.getMonth(); }
+  function dayBtn(d) { return grid.querySelector('[data-d="' + d.getDate() + '"]'); }
+  function weekend(n) { return n === 0 ? ' is-sun' : n === 6 ? ' is-sat' : ''; }
+  q('.u431-wk').innerHTML = WD.split('').map(function (w, i) { return '<span class="' + weekend(i) + '">' + w + '</span>'; }).join('');
+
+  function moveSel(jump) {
+    var b = inView(sel) ? dayBtn(sel) : null;
+    selEl.classList.toggle('is-jump', !!jump);
+    if (b) { selEl.style.setProperty('--sx', b.offsetLeft + 'px'); selEl.style.setProperty('--sy', b.offsetTop + 'px'); selEl.style.setProperty('--sz', b.offsetWidth + 'px'); }
+    selEl.style.setProperty('--ss', b ? 1 : 0);
+    if (jump) { void selEl.offsetWidth; selEl.classList.remove('is-jump'); }
+  }
+  function slide(el, dir) {
+    el.classList.remove('is-l', 'is-r');
+    if (dir && !rm) { void el.offsetWidth; el.classList.add(dir > 0 ? 'is-l' : 'is-r'); }
+  }
+  function render(dir) {
+    var y = view.getFullYear(), m = view.getMonth(), html = '', i, d;
+    ym.firstChild.textContent = byMonth ? y + '年' : y + '年' + (m + 1) + '月';
+    ym.setAttribute('aria-expanded', String(byMonth));
+    ym.setAttribute('aria-label', byMonth ? y + '年。日の表示に戻る' : y + '年' + (m + 1) + '月。月の一覧から選ぶ');
+    navs[0].setAttribute('aria-label', byMonth ? '前の年' : '前の月');
+    navs[1].setAttribute('aria-label', byMonth ? '次の年' : '次の月');
+    days.hidden = byMonth; ms.hidden = !byMonth;
+    if (byMonth) {
+      for (i = 0; i < 12; i++) html += '<button type="button" class="u431-m press" data-m="' + i + '" aria-pressed="' + (!!sel && sel.getFullYear() === y && sel.getMonth() === i) + '"' + (today.getFullYear() === y && today.getMonth() === i ? ' aria-current="date"' : '') + '>' + (i + 1) + '月</button>';
+      ms.innerHTML = html;
+      return;
+    }
+    var off = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
+    for (i = 0; i < off; i++) html += '<span></span>';
+    for (i = 1; i <= n; i++) {
+      d = new Date(y, m, i);
+      html += '<button type="button" class="u431-d' + weekend(d.getDay()) + '" data-d="' + i + '" tabindex="-1" aria-pressed="' + same(d, sel) + '"' + (same(d, today) ? ' aria-current="date"' : '') + ' aria-label="' + long(d) + '"' + (ok(d) ? '' : ' disabled') + '>' + i + '</button>';
+    }
+    grid.innerHTML = html;
+    grid.setAttribute('aria-label', y + '年' + (m + 1) + '月');
+    var f = inView(sel) ? dayBtn(sel) : inView(today) ? dayBtn(today) : null;
+    if (!f || f.disabled) f = grid.querySelector('.u431-d:not(:disabled)');
+    if (f) f.tabIndex = 0;
+    slide(grid, dir); moveSel(true);
+  }
+  function shift(n) { view = new Date(view.getFullYear(), view.getMonth() + (byMonth ? n * 12 : n), 1); render(n); }
+
+  function open(el, b) {
+    if (closing) finish();
+    input = el; btn = b; sel = parse(el.value); today = parse(KK.today(0)); byMonth = false;
+    var v = sel || today; view = new Date(v.getFullYear(), v.getMonth(), 1);
+    td.disabled = !ok(today);
+    btn.setAttribute('aria-expanded', 'true');
+    root.classList.add('is-open'); document.documentElement.style.overflow = 'hidden';
+    render(0);
+    (grid.querySelector('[tabindex="0"]') || card).focus({ preventScroll: true });
+  }
+  function finish() { clearTimeout(closing); closing = 0; close(); }
+  function close() {
+    if (!root.classList.contains('is-open')) return;
+    root.classList.remove('is-open'); document.documentElement.style.overflow = '';
+    btn.setAttribute('aria-expanded', 'false'); btn.focus({ preventScroll: true });
+  }
+  /* 決めた日を元の input に入れて change を出す。印が動くのを見せてから閉じる */
+  function pick(d) {
+    if (closing) return;
+    var jump = !inView(sel);
+    sel = d;
+    if (!inView(d) || byMonth) { byMonth = false; view = new Date(d.getFullYear(), d.getMonth(), 1); render(0); }
+    else { [].forEach.call(grid.querySelectorAll('.u431-d'), function (b) { b.setAttribute('aria-pressed', String(+b.dataset.d === d.getDate())); }); moveSel(jump); }
+    var changed = input.value !== str(d);
+    input.value = str(d);
+    if (changed) input.dispatchEvent(new Event('change', { bubbles: true }));
+    closing = setTimeout(finish, rm ? 0 : 300);
+  }
+
+  ym.addEventListener('click', function () { byMonth = !byMonth; render(0); });
+  navs[0].addEventListener('click', function () { shift(-1); });
+  navs[1].addEventListener('click', function () { shift(1); });
+  td.addEventListener('click', function () { pick(today); });
+  q('.u431-no').addEventListener('click', close);
+  root.addEventListener('click', function (e) { if (e.target === root) close(); });
+  grid.addEventListener('click', function (e) { var b = e.target.closest('.u431-d'); if (b && !b.disabled && !swiped) pick(new Date(view.getFullYear(), view.getMonth(), +b.dataset.d)); });
+  ms.addEventListener('click', function (e) {
+    var b = e.target.closest('.u431-m'); if (!b || swiped) return;
+    byMonth = false; view = new Date(view.getFullYear(), +b.dataset.m, 1); render(0);
+    (grid.querySelector('[tabindex="0"]') || card).focus({ preventScroll: true });
+  });
+
+  /* 左右になぞると前後の月（月の一覧では前後の年）へ */
+  var sx = 0, sy = 0, down = false, swiped = false;
+  card.addEventListener('pointerdown', function (e) { down = e.isPrimary; swiped = false; sx = e.clientX; sy = e.clientY; });
+  window.addEventListener('pointerup', function (e) {
+    if (!down || !e.isPrimary) return;
+    down = false;
+    var dx = e.clientX - sx, dy = e.clientY - sy;
+    if (closing || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swiped = true; setTimeout(function () { swiped = false; }, 50);
+    shift(dx < 0 ? 1 : -1);
+  });
+  window.addEventListener('pointercancel', function () { down = false; });
+
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (byMonth) { byMonth = false; render(0); ym.focus(); } else close(); return; }
+    if (e.key === 'Tab') {
+      var a = [].filter.call(root.querySelectorAll('button:not(:disabled)'), function (b) { return b.tabIndex === 0 && b.offsetParent; }), i = a.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); a[a.length - 1].focus(); }
+      else if (!e.shiftKey && i === a.length - 1) { e.preventDefault(); a[0].focus(); }
+      return;
+    }
+    var b = e.target.closest('.u431-d'); if (!b) return;
+    var y = view.getFullYear(), m = view.getMonth(), n = +b.dataset.d, mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key], nd;
+    if (mv) nd = new Date(y, m, n + mv);
+    else if (e.key === 'PageDown' || e.key === 'PageUp') { var to = m + (e.key === 'PageDown' ? 1 : -1); nd = new Date(y, to, Math.min(n, new Date(y, to + 1, 0).getDate())); }
+    else return;
+    e.preventDefault();
+    if (!ok(nd)) return;
+    var dir = (nd.getFullYear() - y) * 12 + nd.getMonth() - m;
+    if (dir) { view = new Date(nd.getFullYear(), nd.getMonth(), 1); render(dir); }
+    var old = grid.querySelector('[tabindex="0"]'), f = dayBtn(nd);
+    if (old) old.tabIndex = -1;
+    f.tabIndex = 0; f.focus({ preventScroll: true });
+  });
+
+  /* 日付の欄を、押すとこのカレンダーが開くボタンに替える。input.value を書き換えたときも表示がついてくる */
+  return function (el) {
+    var b = document.createElement('button'), lb = el.getAttribute('aria-labelledby'), P = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    b.type = 'button'; b.className = 'inp dt press'; b.id = (el.id || 'dt' + Math.random().toString(36).slice(2, 7)) + 'Bt';
+    b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+    if (lb) b.setAttribute('aria-labelledby', lb + ' ' + b.id);
+    b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg><span></span>';
+    function paint() { var d = parse(P.get.call(el)); b.lastChild.textContent = d ? short(d) : '日付を選ぶ'; }
+    Object.defineProperty(el, 'value', { configurable: true, get: function () { return P.get.call(el); }, set: function (v) { P.set.call(el, v); paint(); } });
+    el.classList.add('dt-in'); el.after(b); paint();
+    b.addEventListener('click', function () { open(el, b); });
+    return b;
+  };
+})();
+</script>
+
 <!-- Lucian UX/UI Prompt #041 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 -->
 <!-- 変更点：業務ノートで本人好みに移植した版に合わせた。スマホ（767px 以下）だけ画面下に固定し、左のメニューの代わりにする。幅は画面いっぱい、高さ 64px＋端末の下の余白。
      タブを ホーム・入力・月ごと・設定 の 4 つに。選んでいないタブにも名前（12px）を出す。浮き上がる丸を黒の面に、選んだアイコンを白に。丸はばねで次のタブへ動く。
@@ -1731,6 +1949,7 @@ var GNQr = (function () {
     nisaRow(); bonusHint();
   }
   document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
+  KKdate($('dateIn'));
   $('dateIn').addEventListener('change', function () { if ($('dateIn').value) setDate($('dateIn').value); });
   function applyType(t) {
     type = t;
