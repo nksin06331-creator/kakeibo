@@ -6,7 +6,9 @@
  * データをやり取りします。使い方は README の「最初の設定」を見てください。
  *
  * ・1 行目の @OnlyCurrentDoc で、触れるのを「このスプレッドシートだけ」に限っています
- * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」の 4 シートだけです
+ * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」の 5 シートだけです。
+ *   「投資の評価額」シートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
+ * ・シミュレーションのシート（本人・彼女・前提など）は読むだけで、書き換えません
  * ・行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
  *   どちらの携帯からも、ふたりのどちらの分でも入れたり直したりできます。「払う人」が届かなければ、合言葉の持ち主の分にします。
@@ -14,25 +16,28 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 5;
+var VERSION = 6;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
 var SHEETS = {
   expense: { name: '支出ログ', cols: { id: 'ID', date: '日付', amount: '金額', cat: '分類', payer: '払う人', method: '支払い方法', memo: 'メモ', created: '登録日時', deleted: '削除' } },
-  card: { name: 'カード請求', cols: { id: 'ID', date: '引き落とし日', amount: '請求額', card: 'カード名', payer: '払う人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
+  card: { name: 'カード請求', cols: { id: 'ID', date: '引き落とし日', amount: '請求額', card: 'カード名', payer: '払う人', memo: 'メモ', created: '登録日時', deleted: '削除', nisa: 'うちNISA' }, optional: ['nisa'] },
   income: { name: '収入', cols: { id: 'ID', date: '日付', amount: '金額', kind: '種類', payer: '受け取る人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
-  balance: { name: '残高', cols: { id: 'ID', date: '日付', amount: '実際の残高', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } }
+  balance: { name: '残高', cols: { id: 'ID', date: '日付', amount: '実際の残高', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
+  /* 「残高」に混ぜると「月次サマリー」の貯金の推計が狂うので、別のシートにする */
+  asset: { name: '投資の評価額', auto: true, cols: { id: 'ID', date: '日付', amount: '評価額', kind: '種類', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } }
 };
 /* アプリから直してよい項目（ID・登録日時は直さない） */
 var ME = '本人', PARTNER = '彼女'; /* シートの「払う人」の値と同じ */
-var EDITABLE = ['date', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted'];
+var EDITABLE = ['date', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted', 'nisa'];
 
 /** 最初に 1 回だけ実行する：合言葉を作って実行ログに表示する */
 function setup() {
   var ss = SpreadsheetApp.getActive();
   Object.keys(SHEETS).forEach(function (k) {
     var sh = ss.getSheetByName(SHEETS[k].name);
+    if (!sh && SHEETS[k].auto) return; /* 初めて入れたときに作る */
     if (!sh) throw new Error('シート「' + SHEETS[k].name + '」がありません');
     colMap_(sh, SHEETS[k]);
   });
@@ -111,14 +116,16 @@ function apply_(op, who) {
   if (!def) throw new Error('sheet');
   var id = String(op.id || (op.item && op.item.id) || '');
   if (!/^[\w-]{4,64}$/.test(id)) throw new Error('id');
-  var sh = SpreadsheetApp.getActive().getSheetByName(def.name), map = colMap_(sh, def);
+  var sh = sheet_(def), map = colMap_(sh, def), sent = op.item || op.fields || {};
+  (def.optional || []).forEach(function (f) { if (sent[f] && map[f] === undefined) map[f] = addCol_(sh, def.cols[f]); });
   var row = findRow_(sh, map, id);
   if (op.op === 'add') {
     if (row) return true; /* 同じ ID はもう入っている（二重登録を防ぐ） */
     var it = op.item || {};
     var r = lastRow_(sh, map) + 1, width = sh.getLastColumn();
     var vals = sh.getRange(r, 1, 1, width).getValues()[0];
-    Object.keys(def.cols).forEach(function (f) {
+    var fields_ = Object.keys(def.cols).filter(function (f) { return map[f] !== undefined; });
+    fields_.forEach(function (f) {
       var c = map[f];
       if (f === 'id') vals[c] = id;
       else if (f === 'created') vals[c] = new Date();
@@ -127,7 +134,7 @@ function apply_(op, who) {
       else vals[c] = value_(f, it[f]);
     });
     /* 数式の列（月の自動計算など）には書かない */
-    var writable = Object.keys(def.cols).map(function (f) { return map[f]; });
+    var writable = fields_.map(function (f) { return map[f]; });
     writable.forEach(function (c) { sh.getRange(r, c + 1).setValue(vals[c]); });
     return true;
   }
@@ -151,7 +158,7 @@ function value_(f, v) {
     if (!m) throw new Error('date');
     return new Date(+m[1], +m[2] - 1, +m[3]);
   }
-  if (f === 'amount') {
+  if (f === 'amount' || f === 'nisa') {
     var n = Math.round(Number(v));
     if (!isFinite(n) || n < 0 || n > 99999999) throw new Error('amount');
     return n;
@@ -165,10 +172,30 @@ function colMap_(sh, def) {
   var map = {};
   Object.keys(def.cols).forEach(function (f) {
     var i = head.indexOf(def.cols[f]);
+    if (i < 0 && (def.optional || []).indexOf(f) >= 0) return; /* まだない列。使うときに作る */
     if (i < 0) throw new Error('「' + def.name + '」シートに見出し「' + def.cols[f] + '」がありません');
     map[f] = i;
   });
   return map;
+}
+
+/* 入力のシート。「投資の評価額」だけは、なければ作る */
+function sheet_(def) {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(def.name);
+  if (sh || !def.auto) return sh;
+  sh = ss.insertSheet(def.name, ss.getSheets().length);
+  var head = Object.keys(def.cols).map(function (f) { return def.cols[f]; });
+  sh.getRange(1, 1, 1, head.length).setValues([head]);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/* いちばん右に見出しを足して、その列番号（0 始まり）を返す */
+function addCol_(sh, title) {
+  var c = sh.getLastColumn() + 1;
+  if (c > sh.getMaxColumns()) sh.insertColumnAfter(sh.getMaxColumns());
+  sh.getRange(1, c).setValue(title);
+  return c - 1;
 }
 
 /* ID の列で最後に値がある行（チェックボックスや数式の列に左右されない） */
@@ -204,14 +231,18 @@ function readMine_() {
 function readPartner_() {
   var o = readAll_(), share = o.share;
   o.summary = { month: o.persons.me.summary.month }; o.months = []; o.fixed = [];
-  if (!share) { delete o.persons.me; delete o.joint; }
+  if (!share) {
+    delete o.persons.me; delete o.joint; delete o.jointSync;
+    o.recent = o.recent.filter(function (it) { return it.sheet !== 'asset' || it.payer === PARTNER; });
+    o.recent.forEach(function (it) { if (it.payer !== PARTNER) delete it.nisa; });
+  }
   return o;
 }
 
 function readAll_() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz), memo = memo_(ss);
-  var fx = ss.getSheetByName('固定費').getRange('A8:G40').getValues().filter(function (r) { return r[0] !== '' && r[1] !== ''; }).map(function (r) {
-    return { name: String(r[0]), amount: num_(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]) };
+  var fx = ss.getSheetByName('固定費').getRange('A8:I40').getValues().filter(function (r) { return r[0] !== '' && r[1] !== ''; }).map(function (r) {
+    return { name: String(r[0]), amount: num_(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]), from: num_(r[7]), to: num_(r[8]) };
   });
   var fixedOf = function (who) { return fx.filter(function (f) { return f.payer === who || f.payer === '2人で割る'; }); };
   var me = mine_(ss, tz), labels = me.months.map(function (m) { return m.m; }), both = both_(rows, labels, me.summary.month);
@@ -219,7 +250,15 @@ function readAll_() {
   me.fixed = fixedOf(ME); partner.fixed = fixedOf(PARTNER);
   /* ふたりの予定の月末残高は、出産・育児の分も入っている「まとめ」の「2人の合計」を使う */
   var tot = simRows_(ss, 'まとめ', labels), joint = labels.map(function (m, i) { return tot('2人の合計', i); });
-  return { persons: { me: me, partner: partner }, joint: joint, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+  /* 実績とシミュの同期。シートの項目名が変わるなどで計算できないときは、同期なしで今まで通り動かす */
+  var jointSync = null;
+  try {
+    var pre = pre_(ss);
+    me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME);
+    partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER);
+    jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
+  } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
+  return { persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
 }
 
 /* 本人：「月次サマリー」シートの計算をそのまま使う */
@@ -243,7 +282,7 @@ function partner_(ss, rows, labels, month) {
   var last = mine.filter(function (it) { return it.sheet === 'balance'; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; })[0];
   var inc = 0, out = 0, by = {};
   mine.forEach(function (it) {
-    if (it.sheet === 'balance') return;
+    if (it.sheet === 'balance' || it.sheet === 'asset') return;
     var after = !last || it.date > last.date, a = it.amount || 0;
     if (it.sheet === 'income') { if (after) inc += a; return; }
     if (after) out += a;
@@ -260,6 +299,89 @@ function partner_(ss, rows, labels, month) {
     summary: { estimate: (last ? last.amount : 0) + inc - out, lastBalance: last ? last.amount : null, lastBalanceDate: last ? last.date : '', incomeAfter: inc, spendAfter: out, month: month, fixedTotal: num_(ss.getSheetByName('固定費').getRange('B4').getValue()) },
     months: months
   };
+}
+
+/* ===== 同期：実績がある区分は実績、ない区分はシミュの見込みで、月末残高を計算し直す =====
+   ・口座：前の月末＋入金−出金。「残高」に実際の残高があれば、そこを新しいスタートにする
+   ・天引き：賞与から引かれて別の口座に積み立てる分（財形・労金預金）。「残高」には入っていない前提
+   ・NISA：積立を足していく。「投資の評価額」に NISA があれば、その月末をその額に合わせる
+   ・個別株：最後に入れた評価額のまま横ばいで置く（値上がりは見込まない）。NISA と同じく、すぐ使えるお金には数えない
+   ・月末残高（end）＝口座＋天引き。実績が 1 件もなければ、シミュの月末残高と同じになる */
+var CUT_DAY = 15; /* この日までに入れた残高は給料や引き落としの前、あとなら済んだあととみなす */
+
+/* 「前提」シートを、A 列の項目名で引く */
+function pre_(ss) {
+  var by = {};
+  ss.getSheetByName('前提').getRange('A1:B100').getValues().forEach(function (r) { if (r[0] !== '' && by[r[0]] === undefined) by[r[0]] = r[1]; });
+  return function (name) { if (by[name] === undefined) throw new Error('「前提」に「' + name + '」がありません'); return num_(by[name]) || 0; };
+}
+
+function syncSim_(sim, rows, fx, pre, labels, month, who) {
+  var mine = who === ME, share = pre('本人の負担割合（初期費用・家電家具・食費など）');
+  var need = function (item, i) { var v = sim(item, i); if (v === null || isNaN(v)) throw new Error('「' + who + '」に「' + item + '」がありません'); return v; };
+  var held = mine ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0;
+  var endRow = who + 'の月末残高';
+  /* その月の固定費のうち、cond に合う分 */
+  var fixed = function (i, cond) {
+    return fx.reduce(function (a, f) {
+      var part = f.payer === who ? 1 : f.payer === '2人で割る' ? (mine ? share : 1 - share) : 0;
+      return part && f.from <= i + 1 && f.to >= i + 1 && cond(f) ? a + (f.amount || 0) * part : a;
+    }, 0);
+  };
+  var isNisa = function (f) { return /NISA/i.test(f.name); }, byCard = function (f) { return !isNisa(f) && /クレカ|カード/.test(f.method); };
+  var own = rows.filter(function (it) { return it.payer === who && it.date; });
+  var latest = function (sheet, m, kind) {
+    return own.filter(function (it) { return it.sheet === sheet && (!kind || it.kind === kind) && it.date.slice(0, 7).replace('-', '/') === m; })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; })[0];
+  };
+  var bank = need(endRow, 0) - need('月の増減', 0), saved = 0, nisa = mine ? pre('本人：今のNISAの評価額') : 0, stock = 0;
+
+  return labels.map(function (m, i) {
+    var its = own.filter(function (it) { return it.date.slice(0, 7).replace('-', '/') === m; });
+    var pick = function (test) { return its.filter(test); };
+    var kind = function (ks) { return pick(function (it) { return it.sheet === 'income' && ks.indexOf(it.kind || 'その他') >= 0; }); };
+    var salary = need(mine ? '給与の手取り' : '給与の手取り（産休・育休中は給付金）', i) + (mine ? need('11月分給与・還付（未入金なら）', i) : 0);
+    var bonus = need(mine ? '賞与（7月・12月、貯金に増える額）' : '賞与（7月・12月）', i), hold = Math.min(held, bonus);
+    var extra = mine ? 0 : need('臨時の収入（金額を入力）', i);
+    var card = need('クレカ・生活費（固定費以外）', i);
+    var cash = need('その他の支出', i) + need('毎月の娯楽費', i) - need('臨時の娯楽・出費（金額を入力）', i);
+    var fixAll = need('固定費（固定費シートから）', i), nisaPlan = fixed(i, isNisa), fixCard = fixed(i, byCard);
+    /* 引っ越し・年間イベント・車など、アプリで入れない分。残りとして出すので、合計はシミュと必ず合う */
+    var other = need('月の増減', i) - (salary + bonus + extra + card + cash + fixAll);
+    var bills = pick(function (it) { return it.sheet === 'card'; });
+    var nisaIn = bills.reduce(function (a, it) { return a + (it.nisa || 0); }, 0);
+    /* カードの請求額には、カード払いの固定費と「うちNISA」が入っている。請求が入ったら見込みの側からは外す */
+    var parts = [
+      { name: '給料', plan: salary, its: kind(['給料']), sign: 1 },
+      { name: '賞与', plan: bonus - hold, its: kind(['賞与']), sign: 1 },
+      { name: '臨時の収入', plan: extra, its: kind(['臨時収入', 'その他']), sign: 1 },
+      { name: 'カード請求', plan: card - fixCard, its: bills, sign: -1 },
+      { name: '現金・臨時の出費', plan: cash, its: pick(function (it) { return it.sheet === 'expense'; }), sign: -1, grows: true },
+      { name: 'NISAの積立', plan: nisaIn ? 0 : -nisaPlan, its: [], sign: -1 },
+      { name: 'そのほかの固定費', plan: fixAll + nisaPlan + fixCard, its: [], sign: -1 },
+      { name: '引っ越し・行事・車など', plan: other, its: [], sign: 1 }
+    ];
+    /* from より後の出入り。from がなければ月の全部 */
+    var flow = function (p, from) {
+      var sum = function (a) { return a.reduce(function (n, it) { return n + p.sign * (it.amount || 0); }, 0); };
+      var after = from ? p.its.filter(function (it) { return it.date > from; }) : p.its, past = from && +from.slice(8) > CUT_DAY;
+      /* 今月とこの先の現金は、使った分が見込みを超えるまで見込みのまま（月の途中で残りを使わないことにしない） */
+      if (p.grows && m >= month && !past) return Math.min(p.plan - (sum(p.its) - sum(after)), sum(after));
+      return p.its.length ? sum(after) : past ? 0 : p.plan;
+    };
+    var total = function (from) { return parts.reduce(function (a, p) { return a + flow(p, from); }, 0); };
+    var calc = bank + total(''), real = latest('balance', m), worth = latest('asset', m, 'NISA'), shares = latest('asset', m, '個別株');
+    bank = real ? real.amount + total(real.date) : calc;
+    saved += hold;
+    nisa = worth ? worth.amount : nisa + (nisaIn || nisaPlan);
+    if (shares) stock = shares.amount;
+    return {
+      m: m, end: Math.round(bank + saved), bank: Math.round(bank), saved: Math.round(saved), nisa: Math.round(nisa), stock: stock,
+      gap: real ? Math.round(bank - calc) : null, realDate: real ? real.date : '', nisaReal: !!worth, nisaPlan: Math.round(nisaPlan),
+      parts: m === month ? parts.map(function (p) { return { name: p.name, plan: Math.round(p.plan), value: Math.round(flow(p, '')), real: !!p.its.length }; }) : undefined,
+      real: !!(real || worth || shares || parts.some(function (p) { return p.its.length; }))
+    };
+  });
 }
 
 /* シミュのシートを、A 列の項目名と月の見出し（「2027/01」の形）で引く。見つからなければ null */
@@ -309,14 +431,17 @@ function cats_(ss) {
 function rows_(ss, tz) {
   var out = [];
   Object.keys(SHEETS).forEach(function (k) {
-    var def = SHEETS[k], sh = ss.getSheetByName(def.name), map = colMap_(sh, def), n = lastRow_(sh, map);
+    var def = SHEETS[k], sh = ss.getSheetByName(def.name);
+    if (!sh && def.auto) return;
+    var map = colMap_(sh, def), n = lastRow_(sh, map);
     if (n < 2) return;
     sh.getRange(2, 1, n - 1, sh.getLastColumn()).getValues().forEach(function (r) {
       if (r[map.id] === '' || r[map.deleted] === true) return;
       var it = { sheet: k };
       Object.keys(def.cols).forEach(function (f) {
+        if (map[f] === undefined) return;
         var v = r[map[f]];
-        it[f] = f === 'date' ? day_(v, tz) : f === 'created' ? (v instanceof Date ? v.getTime() : 0) : f === 'amount' ? num_(v) : v;
+        it[f] = f === 'date' ? day_(v, tz) : f === 'created' ? (v instanceof Date ? v.getTime() : 0) : f === 'amount' || f === 'nisa' ? num_(v) : v;
       });
       it.id = String(it.id); it.payer = owner_(it.payer);
       out.push(it);

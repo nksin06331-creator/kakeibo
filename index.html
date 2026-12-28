@@ -100,10 +100,10 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .who{max-width:440px;margin-bottom:16px}
 .home-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media(min-width:1100px){
-  .home-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;grid-template-areas:"metric rec" "month rec" "fixed rec";align-items:start}
+  .home-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;grid-template-areas:"metric rec" "sync rec" "month rec" "fixed rec";align-items:start}
   html:not([data-view=person]) .home-grid{grid-template-areas:"metric rec" "fixed rec" ". rec"}
-  html[data-view=all] .home-grid{grid-template-areas:"metric rec" "all rec" "fixed rec"}
-  #p-metric{grid-area:metric}#p-month{grid-area:month}#p-all{grid-area:all}#p-fixed{grid-area:fixed}#p-rec{grid-area:rec;position:sticky;top:24px}
+  html[data-view=all] .home-grid{grid-template-areas:"metric rec" "sync rec" "all rec" "fixed rec"}
+  #p-metric{grid-area:metric}#p-sync{grid-area:sync}#p-month{grid-area:month}#p-all{grid-area:all}#p-fixed{grid-area:fixed}#p-rec{grid-area:rec;position:sticky;top:24px}
 }
 
 /* 最近の入力（自作：一覧の配置）。追加した行は弾んで入り、消した行は畳まれる */
@@ -154,6 +154,23 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .tbl .bar i.over{background:var(--red)}
 .yr{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .hint{margin:4px 0 0;font-size:12px;color:var(--ink-3)}
+
+/* 月末の見込み（自作：実績と見込みを合わせた内訳） */
+.sy-t{margin-top:8px;font-size:14px;color:var(--ink-2)}
+.sy-t b{margin:0 4px 0 0;font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.sy{margin:8px 0 0;padding:0;list-style:none}
+.sy li{display:flex;align-items:center;gap:8px;min-height:44px;border-top:1px solid var(--line);font-size:14px}
+.sy .nm{flex:1;min-width:0;padding:8px 0}
+.sy .nm small{display:block;font-size:12px;color:var(--ink-3)}
+.sy .am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{flex:none;padding:0 8px;border-radius:6px;background:var(--surface-2);font-size:12px;line-height:20px;color:var(--ink-2)}
+.tag.is-real{background:var(--acc-soft);color:var(--acc);font-weight:700}
+.sy-gap{margin:12px 0 0;padding:12px;border-radius:12px;background:var(--bg);font-size:12px;color:var(--ink-2)}
+.sy-gap b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sy-d summary{display:flex;align-items:center;min-height:44px;margin-top:8px;border-radius:12px;color:var(--acc);font-weight:500;cursor:pointer;list-style:none}
+.sy-d summary::-webkit-details-marker{display:none}
+.sy-d summary::after{content:"";width:8px;height:8px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--soft)}
+.sy-d[open] summary::after{transform:translateY(2px) rotate(225deg)}
 
 /* 入力画面（自作：配置と標準の入力欄） */
 .add-wrap{max-width:560px;margin:0 auto}
@@ -328,6 +345,13 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
   <section class="view is-on" id="v-home" aria-label="ホーム">
     <div class="home-grid">
       <div class="panel" id="p-metric"></div>
+      <div class="panel" id="p-sync" hidden>
+        <h2 id="syH"></h2>
+        <p class="sy-t"><b id="syTotal">—</b>円<span id="syAll"></span></p>
+        <ul class="sy" id="syPots"></ul>
+        <p class="sy-gap" id="syGap" hidden></p>
+        <details class="sy-d" id="syD"><summary>今月の内訳を見る</summary><ul class="sy" id="syParts"></ul></details>
+      </div>
       <div class="panel" id="p-month"></div>
       <div class="panel only-all" id="p-all"><h2>ふたりの一覧</h2><table class="tbl tbl-all"><thead><tr id="allHead"></tr></thead><tbody id="allBody"></tbody></table><p class="hint">貯金の推計は、最後に入れた残高に、その後の収入と支出を足し引きした目安です。</p></div>
       <div class="panel" id="p-rec"><div class="rec-h"><h2>最近の入力</h2><small id="recHint"></small></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p></div>
@@ -344,6 +368,8 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
       <div id="slot-amount"></div>
       <div class="fld" id="f-cat"><span class="lb">分類</span><div id="slot-cat"></div></div>
       <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" list="cardList" autocomplete="off" placeholder="例：楽天カード"><datalist id="cardList"></datalist></div>
+      <div class="fld" id="f-nisa" hidden><span class="lb" id="nisaLb"></span><div class="row" id="nisaRow" role="group" aria-labelledby="nisaLb"></div></div>
+      <div class="fld" id="f-pot" hidden><span class="lb">どの残高</span><div class="row" id="potRow"></div></div>
       <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div></div>
       <div class="fld" id="f-method"><span class="lb">支払い方法</span><div class="row" id="methodRow"></div></div>
       <div class="fld"><span class="lb" id="dateLb">日付</span><div class="row"><button class="ch press" type="button" data-day="0">今日</button><button class="ch press" type="button" data-day="-1">昨日</button><input class="inp" type="date" id="dateIn" aria-labelledby="dateLb"></div></div>
@@ -355,10 +381,10 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
   <!-- ===== 月ごと ===== -->
   <section class="view" id="v-months" aria-label="月ごと">
     <div class="panel">
-      <h2 class="only-me">月ごとの予定と実際</h2><h2 class="only-both" id="monthsH"></h2>
+      <h2 class="only-me" id="meH">月ごとの予定と実際</h2><h2 class="only-both" id="monthsH"></h2>
       <p class="hint only-both" id="monthsHint">カード請求と家計簿の合計。カードは引き落とし月で数えます。</p>
-      <p class="hint only-me">予定はシミュのクレカ・生活費・娯楽・臨時の出費。実際はカード請求と家計簿の合計。</p>
-      <div class="yr only-all" id="whatRow" role="group" aria-label="見るもの"></div>
+      <p class="hint only-me" id="meHint">予定はシミュのクレカ・生活費・娯楽・臨時の出費。実際はカード請求と家計簿の合計。</p>
+      <div class="yr" id="whatRow" role="group" aria-label="見るもの"></div>
       <div class="yr" id="yrRow" role="group" aria-label="年"></div>
       <table class="tbl"><thead><tr id="monthHead"></tr></thead><tbody id="monthBody"></tbody></table>
     </div>
@@ -429,7 +455,7 @@ window.KK = (function () {
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var cfg = load(LS.cfg, null), data = load(LS.data, null), queue = load(LS.queue, []);
   var busy = false, again = false, lastError = '';
-  var SHEET_LABEL = { expense: '支出', card: 'カード', income: '収入', balance: '残高' };
+  var SHEET_LABEL = { expense: '支出', card: 'カード', income: '収入', balance: '残高', asset: '投資' };
 
   function emit(name, detail) { document.dispatchEvent(new CustomEvent(name, { detail: detail })); }
   function uid() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
@@ -457,6 +483,8 @@ window.KK = (function () {
   function name(who) { var n = data && data.names; return (n && n[who === '彼女' ? 'partner' : 'me']) || (who === me() ? '自分' : 'パートナー'); }
   /* 相手の分も入れたり直したりできるか（Code.gs の版 5 から） */
   function proxy() { return !!(data && data.both && data.version >= 5); }
+  /* 実績とシミュの同期が届いているか（Code.gs の版 6 から）。NISA の入力も同じ版から */
+  function synced() { return !!(data && data.version >= 6); }
   function select(v) { chosen = v; try { localStorage.setItem('kk-sel', v); } catch (e) {} mark(); emit('kk:data', view()); }
 
   function view() {
@@ -511,7 +539,7 @@ window.KK = (function () {
         queue = queue.filter(function (q) { return ids.indexOf(q.qid) < 0; });
         save(LS.queue, queue);
         if (res.who && res.who !== me()) { cfg.who = res.who; save(LS.cfg, cfg); }
-        data = { version: res.version, persons: res.persons, joint: res.joint, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
+        data = { version: res.version, persons: res.persons, joint: res.joint, jointSync: res.jointSync, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
         save(LS.data, data); mark();
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
@@ -577,7 +605,7 @@ window.KK = (function () {
         if (t < 1) el._kkr = requestAnimationFrame(f);
       })(t0);
     },
-    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, name: name, status: status,
+    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, synced: synced, name: name, status: status,
     cfg: function () { return cfg; },
     add: function (sheet, item) { var id = uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
@@ -710,6 +738,7 @@ window.KK = (function () {
     var a = d.persons.me, b = d.persons.partner, add = function (x, y) { return (x || 0) + (y || 0); };
     return {
       summary: { estimate: add(a.summary.estimate, b.summary.estimate), lastBalance: add(a.summary.lastBalance, b.summary.lastBalance) },
+      sync: d.jointSync ? d.jointSync.map(function (v) { return { end: v }; }) : null,
       months: a.months.map(function (m, i) { var n = b.months[i] || {}; return { m: m.m, plan: add(m.plan, n.plan), total: add(m.total, n.total), bal: d.joint && d.joint[i] != null ? d.joint[i] : add(m.bal, n.bal) }; })
     };
   }
@@ -732,8 +761,8 @@ window.KK = (function () {
       var now = ms[ci] || {}, past = ms.slice(0, ci + 1);
       M = [
         { tab: NAMES[0], title: nm + 'の貯金の推計', value: s.estimate || 0, badge: s.lastBalance != null ? (s.estimate || 0) - s.lastBalance : null,
-          cap: sc === 'all' ? '最後に入れた実際の残高から' : s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ms.map(function (m) { return m.bal || 0; }), head: ci,
-          from: ms.length ? ms[0].m : '', to: ms.length ? ms[ms.length - 1].m + '　線は予定の月末残高' : '' },
+          cap: sc === 'all' ? '最後に入れた実際の残高から' : s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ms.map(function (m, i) { return P.sync ? P.sync[i].end : m.bal || 0; }), head: ci,
+          from: ms.length ? ms[0].m : '', to: ms.length ? ms[ms.length - 1].m + (P.sync ? '　線は月末残高の見込み' : '　線は予定の月末残高') : '' },
         { tab: NAMES[1], title: nm + 'の今月の支出（' + cur + '）', value: now.total || 0, badge: null, cap: '予定 ' + KK.yen(now.plan) + '円', v: past.map(function (m) { return m.total || 0; }).concat(past.length < 2 ? [now.total || 0] : []), head: 99,
           from: past.length ? past[0].m : '', to: cur },
         { tab: NAMES[2], title: nm + 'の予定との差（' + cur + '）', value: now.total ? (now.plan || 0) - now.total : now.plan || 0, badge: null, cap: now.total ? (now.plan - now.total >= 0 ? '予定より少なく使えています' : '予定を超えています') : 'まだ今月の入力がありません',
@@ -1011,8 +1040,8 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   var num = root.querySelector('.u035-num'), real = root.querySelector('.u035-real'), sub = root.querySelector('.u035-sub');
   var what = root.querySelector('.u035-what'), catEl = root.querySelector('.u035-cat');
   var yen = 0, prev = '', help = '';
-  var HELP = { expense: '現金や電子マネーなど、クレカ以外で払ったもの', card: '確定した請求額を、引き落とし日で1回だけ', income: '口座に入った金額（給料・賞与など）', balance: '今の口座の実際の残高。月に1回くらい' };
-  var NAME = { expense: '支出', card: 'カード請求', income: '収入', balance: '残高' };
+  var HELP = { expense: '現金や電子マネーなど、クレカ以外で払ったもの', card: '確定した請求額を、引き落とし日で1回だけ', income: '口座に入った金額（給料・賞与など）', balance: '今の口座の実際の残高。NISA・株・財形・労金預金は入れない', asset: '証券口座に出ている、今の評価額。月に1回くらい' };
+  var NAME = { expense: '支出', card: 'カード請求', income: '収入', balance: '残高', asset: '投資の評価額' };
   function draw() {
     var s = yen ? yen.toLocaleString('ja-JP') : '0';
     var p = prev, off = s.length - p.length;
@@ -1595,9 +1624,32 @@ var GNQr = (function () {
   }
   chipRow($('methodRow'), METHODS, method, function (v) { method = v; });
   chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; });
+  /* 残高のタブで、口座・NISA・個別株のどれを入れるか。NISA と個別株は「投資の評価額」シートに入る */
+  var POTS = ['口座の残高', 'NISA', '個別株'], pot = 'NISA';
+  function potRow() {
+    $('f-pot').hidden = !(type === 'balance' || type === 'asset') || !KK.synced() || !!editing;
+    chipRow($('potRow'), POTS, type === 'asset' ? pot : POTS[0], function (v) { if (v !== POTS[0]) pot = v; document.dispatchEvent(new CustomEvent('kk:type', { detail: v === POTS[0] ? 'balance' : 'asset' })); });
+  }
+  /* カードの請求に NISA の積立が入っているか。額は固定費シートの積立額。請求額より大きければ「いいえ」 */
+  var nisaPick = '';
+  function nisaPlan() {
+    var d = KK.view(), P = d && d.persons[KK.side(payer())], m = P && P.sync && P.sync.filter(function (x) { return x.m === KK.monthKey(date); })[0];
+    return editing && editing.nisa || (m ? m.nisaPlan : 0);
+  }
+  function nisaIn() { return amount >= nisaPlan() && nisaPick !== 'いいえ' ? nisaPlan() : 0; }
+  function nisaRow() {
+    var n = nisaPlan();
+    $('f-nisa').hidden = type !== 'card' || !KK.synced() || !n;
+    $('nisaLb').textContent = 'この請求に NISA の積立（' + KK.yen(n) + '円）は入っている？';
+    chipRow($('nisaRow'), ['はい', 'いいえ'], nisaPick || (amount && amount < n ? 'いいえ' : 'はい'), function (v) {
+      if (v === 'はい' && amount < n) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '請求額が NISA の積立より少なくなっています', ng: true } })); nisaPick = ''; nisaRow(); return; }
+      nisaPick = v;
+    });
+  }
   function setDate(v) {
     date = v; $('dateIn').value = v;
     document.querySelectorAll('[data-day]').forEach(function (b) { b.setAttribute('aria-pressed', String(KK.today(+b.dataset.day) === v)); });
+    nisaRow();
   }
   document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
   $('dateIn').addEventListener('change', function () { if ($('dateIn').value) setDate($('dateIn').value); });
@@ -1608,9 +1660,10 @@ var GNQr = (function () {
     $('f-card').hidden = t !== 'card';
     $('f-kind').hidden = t !== 'income';
     $('dateLb').textContent = t === 'card' ? '引き落とし日' : '日付';
+    potRow(); nisaRow();
   }
   document.addEventListener('kk:type', function (e) { var changed = e.detail !== type; applyType(e.detail); if (changed && !editing) setDate(KK.today(0)); });
-  document.addEventListener('kk:amount', function (e) { amount = e.detail; });
+  document.addEventListener('kk:amount', function (e) { amount = e.detail; nisaRow(); });
   document.addEventListener('kk:cat', function (e) { cat = e.detail; });
 
   /* 保存ボタンに、だれの分として入るかを出す（名前がまだ読めないときは「保存」だけ） */
@@ -1624,12 +1677,13 @@ var GNQr = (function () {
   function payer() { return KK.proxy() && forWho || KK.me(); }
   $('whoRow').addEventListener('click', function (e) {
     var b = e.target.closest('[data-w]'); if (!b) return;
-    forWho = b.dataset.w; saveTx();
+    forWho = b.dataset.w; saveTx(); nisaRow();
     $('whoRow').querySelector('[data-w="' + forWho + '"]').focus({ preventScroll: true });
   });
-  document.addEventListener('kk:data', saveTx);
+  document.addEventListener('kk:data', function () { saveTx(); potRow(); nisaRow(); });
   function resetForm() {
-    editing = null; forWho = '';
+    editing = null; forWho = ''; nisaPick = '';
+    if (type === 'asset') document.dispatchEvent(new CustomEvent('kk:type', { detail: 'balance' }));
     $('editBar').hidden = true; $('delBtn').hidden = true; saveTx();
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: type, lock: false } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
@@ -1638,9 +1692,9 @@ var GNQr = (function () {
     setDate(KK.today(0));
   }
   function openEdit(it) {
-    editing = it; forWho = it.payer || '本人';
+    editing = it; forWho = it.payer || '本人'; nisaPick = it.sheet === 'card' ? (it.nisa ? 'はい' : 'いいえ') : ''; if (it.sheet === 'asset') pot = it.kind;
     document.dispatchEvent(new CustomEvent('kk:go', { detail: 'add' }));
-    document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: it.sheet, lock: true } }));
+    document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: it.sheet === 'asset' ? 'balance' : it.sheet, lock: true } }));
     applyType(it.sheet);
     document.dispatchEvent(new CustomEvent('kk:type', { detail: it.sheet }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: it.amount }));
@@ -1656,11 +1710,12 @@ var GNQr = (function () {
   function item() {
     var it = { date: date, amount: amount, payer: payer(), memo: $('memoIn').value.trim() };
     if (type === 'expense') { it.cat = cat; it.method = method; }
-    if (type === 'card') it.card = $('cardName').value.trim();
+    if (type === 'card') { it.card = $('cardName').value.trim(); if (KK.synced()) it.nisa = nisaIn(); }
     if (type === 'income') it.kind = kind;
+    if (type === 'asset') it.kind = pot;
     return it;
   }
-  function label(it, t) { return t === 'expense' ? (it.cat || '支出') : t === 'card' ? 'カード請求' + (it.card ? '（' + it.card + '）' : '') : t === 'income' ? (it.kind || '収入') : '残高'; }
+  function label(it, t) { return t === 'expense' ? (it.cat || '支出') : t === 'card' ? 'カード請求' + (it.card ? '（' + it.card + '）' : '') : t === 'income' ? (it.kind || '収入') : t === 'asset' ? (it.kind || '投資') + 'の評価額' : '残高'; }
   $('saveBtn').addEventListener('click', function () {
     if (!amount) { document.dispatchEvent(new CustomEvent('kk:amount-shake')); return; }
     if (type === 'expense' && !cat) { document.dispatchEvent(new CustomEvent('kk:cat-shake')); return; }
@@ -1678,7 +1733,7 @@ var GNQr = (function () {
     if (t === 'balance') goal(it);
     document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '保存しました：' + text, undo: function () { KKfade(id, function () { KK.remove(t, id); }); }, undoneText: '取り消しました' } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
-    $('memoIn').value = '';
+    $('memoIn').value = ''; nisaPick = ''; nisaRow();
   });
   $('delBtn').addEventListener('click', function () {
     if (!editing) return;
@@ -1703,6 +1758,9 @@ var GNQr = (function () {
   function goal(it) {
     var d = KK.view(); if (!d) return;
     var P = d.persons[KK.side(it.payer)], m = P && P.months.filter(function (x) { return x.m === KK.monthKey(it.date); })[0];
+    /* 残高には天引きの積立が入っていないので、予定からも外して比べる */
+    var sy = m && P.sync && P.sync.filter(function (x) { return x.m === m.m; })[0];
+    if (sy) m = { m: m.m, bal: m.bal == null ? null : m.bal - sy.saved };
     if (!m || m.bal == null || it.amount < m.bal) return;
     $('goalTx').textContent = m.m.slice(5).replace(/^0/, '') + '月の予定の月末残高を超えました';
     $('goalSub').textContent = '予定 ' + KK.yen(m.bal) + '円 ／ 実際 ' + KK.yen(it.amount) + '円（+' + KK.yen(it.amount - m.bal) + '円）';
@@ -1730,6 +1788,7 @@ var GNQr = (function () {
     income: '<svg viewBox="0 0 20 20"><path d="M10 3.5v8M6.5 8 10 11.5 13.5 8"/><path d="M3.5 12.5v2a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2"/></svg>',
     balance: '<svg viewBox="0 0 20 20"><path d="M4 4.5h9.5a2 2 0 0 1 2 2v9H6a2 2 0 0 1-2-2z"/><path d="M7 8h5.5M7 11h3.5"/></svg>'
   };
+  ICON.asset = '<svg viewBox="0 0 20 20"><path d="M3.5 14 8 9.5l3 3 5.5-6"/><path d="M12.5 6.5h4v4"/></svg>';
   /* 行を畳んでから消す（第3章の手ざわり 4：その行自体が動いて結果を見せる） */
   window.KKfade = function (id, done) {
     var li = document.querySelector('#recList li[data-id="' + id + '"]');
@@ -1745,14 +1804,37 @@ var GNQr = (function () {
     list.innerHTML = rec.map(function (it, i) {
       shown[it.id] = 1;
       if (prev && !prev[it.id]) fresh[it.id] = 1;
-      var own = KK.proxy() || (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance';
+      var own = KK.proxy() || (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance' || it.sheet === 'asset';
       return '<li data-id="' + esc(it.id) + '"' + (fresh[it.id] ? ' class="is-new"' : '') + '>' + (own ? '<button class="press" type="button" data-i="' + i + '">' : '<div class="rec-o">') + '<span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + KK.SHEET_LABEL[it.sheet] + '・' + esc((it.date || '').slice(5).replace('-', '/')) + (who === 'both' ? '・<b class="nm">' + esc(KK.name(it.payer || '本人')) + '</b>' : '') + (it.pending ? '・<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span>' + (own ? '</button>' : '</div>') + '</li>';
     }).join('');
     [].forEach.call(list.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { openEdit(rec[+b.dataset.i]); }); });
     var cards = {}; rec.forEach(function (it) { if (it.card) cards[it.card] = 1; });
     $('cardList').innerHTML = Object.keys(cards).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
     all(d);
+    outlook(d);
     months(d);
+  }
+  /* 今月末の見込み：実績がある区分は実績、ない区分はシミュの見込みで計算した残高（Code.gs の syncSim_） */
+  function outlook(d) {
+    var sc = KK.scope(), who = KK.sel(), ps = !d || sc === 'spend' ? [] : sc === 'all' ? [d.persons.me, d.persons.partner] : [d.persons[KK.side(who)]];
+    var cur = d && d.summary.month, now = ps.map(function (p) { return p.sync && p.sync.filter(function (x) { return x.m === cur; })[0]; });
+    $('p-sync').hidden = !now.length || now.some(function (x) { return !x; });
+    if ($('p-sync').hidden) return;
+    var sum = function (k) { return now.reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
+    var signed = function (v) { return (v < 0 ? '−' : '') + KK.yen(Math.abs(v)) + '円'; };
+    $('syH').textContent = (sc === 'all' ? 'ふたり' : KK.name(who)) + 'の' + cur.slice(5).replace(/^0/, '') + '月末の見込み';
+    KK.count($('syTotal'), sum('end') + sum('nisa') + sum('stock'));
+    $('syAll').textContent = sum('nisa') + sum('stock') + sum('saved') ? '　資産の合計' : '';
+    var pots = [['口座', 'bank', 'すぐ使えるお金'], ['天引きの積立', 'saved', '財形・労金預金。シミュを始めてからの分'], ['NISA', 'nisa', now.some(function (x) { return x.nisaReal; }) ? '入れた評価額から' : '評価額と積立の合計'], ['個別株', 'stock', '入れた評価額のまま。値上がりは見込まない']];
+    $('syPots').innerHTML = pots.filter(function (p) { return p[1] === 'bank' || sum(p[1]); }).map(function (p) { return '<li><span class="nm">' + p[0] + (p[2] ? '<small>' + p[2] + '</small>' : '') + '</span><span class="am">' + signed(sum(p[1])) + '</span></li>'; }).join('');
+    var gap = sum('gap');
+    $('syGap').hidden = !gap;
+    $('syGap').innerHTML = '使途不明 <b>' + signed(gap) + '</b>　入れた残高と計算の差です。入れ忘れか、見込みとの違いです。';
+    $('syParts').innerHTML = now[0].parts.map(function (p, i) {
+      return { name: p.name, value: now.reduce(function (a, x) { return a + x.parts[i].value; }, 0), n: now.filter(function (x) { return x.parts[i].real; }).length };
+    }).filter(function (p) { return p.value || p.n; }).map(function (p) {
+      return '<li><span class="nm">' + esc(p.name) + '</span><span class="tag' + (p.n ? ' is-real' : '') + '">' + (!p.n ? '見込み' : p.n < now.length ? '一部実績' : '実績') + '</span><span class="am">' + signed(p.value) + '</span></li>';
+    }).join('');
   }
   /* ふたりの一覧：貯金・予定・実際・固定費を、人別と合計で並べる */
   function all(d) {
@@ -1770,17 +1852,23 @@ var GNQr = (function () {
       ['予定との差', rest(ma), rest(mb)],
       ['毎月の固定費', a.summary.fixedTotal, b.summary.fixedTotal]
     ];
+    if (a.sync && b.sync) rows.splice(3, 0, ['今月末の見込み', (a.sync[at] || {}).end, (b.sync[at] || {}).end, d.jointSync && d.jointSync[at]]);
     var num = function (v) { return v == null ? '<span class="muted">—</span>' : (v < 0 ? '−' : '') + KK.yen(Math.abs(v)); };
     $('allHead').innerHTML = ['', KK.name('本人'), KK.name('彼女'), '合計'].map(function (x) { return '<th scope="col">' + esc(x) + '</th>'; }).join('');
     $('allBody').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + num(r[1]) + '</td><td>' + num(r[2]) + '</td><td>' + num(r[3] != null ? r[3] : (r[1] || 0) + (r[2] || 0)) + '</td></tr>'; }).join('');
   }
   function months(d) {
-    var body = $('monthBody'), yr = $('yrRow'), sc = KK.scope(), both = sc !== 'person', saving = sc === 'all' && what === '貯金の予定';
-    var list = !d ? [] : !both ? d.persons[KK.side(KK.sel())].months : saving ? d.persons.me.months.map(function (m, i) { return { m: m.m, me: m.bal, partner: d.persons.partner.months[i].bal, sum: d.joint ? d.joint[i] : null }; }) : d.both ? d.both.months : [];
-    if (sc === 'all') chipRow($('whatRow'), ['支出', '貯金の予定'], what, function (v) { what = v; months(d); });
-    $('monthsH').textContent = saving ? 'ふたりの予定の月末残高' : '月ごとのふたりの支出';
-    $('monthsHint').textContent = saving ? 'シミュの月末残高。合計には出産・育児の予定も入っています。' : 'カード請求と家計簿の合計。カードは引き落とし月で数えます。';
-    $('monthHead').innerHTML = (both ? ['月', KK.name('本人'), KK.name('彼女'), '合計'] : ['月', '予定', '実際', '差']).map(function (x) { return '<th scope="col">' + esc(x) + '</th>'; }).join('');
+    var body = $('monthBody'), yr = $('yrRow'), sc = KK.scope(), both = sc !== 'person';
+    var P = d && !both ? d.persons[KK.side(KK.sel())] : null, sy = !d ? null : sc === 'all' ? d.persons.me.sync && d.persons.partner.sync : P && P.sync;
+    var SAVE = sy ? '貯金の見込み' : '貯金の予定', saving = (sc === 'all' || !!sy) && what !== '支出';
+    $('whatRow').hidden = !(sc === 'all' || sy);
+    var list = !d ? [] : !both ? d.persons[KK.side(KK.sel())].months : saving ? d.persons.me.months.map(function (m, i) { var q = d.persons.partner; return sy ? { m: m.m, me: d.persons.me.sync[i].end, partner: q.sync[i].end, sum: d.jointSync ? d.jointSync[i] : null } : { m: m.m, me: m.bal, partner: q.months[i].bal, sum: d.joint ? d.joint[i] : null }; }) : d.both ? d.both.months : [];
+    if (!$('whatRow').hidden) chipRow($('whatRow'), ['支出', SAVE], saving ? SAVE : '支出', function (v) { what = v; months(d); });
+    $('monthsH').textContent = saving ? (sy ? 'ふたりの月末残高の見込み' : 'ふたりの予定の月末残高') : '月ごとのふたりの支出';
+    $('monthsHint').textContent = saving ? (sy ? '実績がある分は実績、ない分はシミュの見込みで計算。NISA と個別株は入っていません。' : 'シミュの月末残高。合計には出産・育児の予定も入っています。') : 'カード請求と家計簿の合計。カードは引き落とし月で数えます。';
+    $('meH').textContent = saving ? '月末残高の見込み' : '月ごとの予定と実際';
+    $('meHint').textContent = saving ? '実績がある分は実績、ない分はシミュの見込みで計算。NISA と個別株は入っていません。' : '予定はシミュのクレカ・生活費・娯楽・臨時の出費。実際はカード請求と家計簿の合計。';
+    $('monthHead').innerHTML = (saving && !both ? ['月', 'シミュ', '見込み', '差'] : both ? ['月', KK.name('本人'), KK.name('彼女'), '合計'] : ['月', '予定', '実際', '差']).map(function (x) { return '<th scope="col">' + esc(x) + '</th>'; }).join('');
     if (!d) { body.innerHTML = '<tr><td colspan="4" class="muted">つながると、ここに月ごとの表が出ます。</td></tr>'; yr.innerHTML = ''; return; }
     var years = []; list.forEach(function (m) { var y = m.m.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
     if (!year || years.indexOf(year) < 0) year = (d.summary.month || '').slice(0, 4) || years[0];
@@ -1789,6 +1877,10 @@ var GNQr = (function () {
     body.innerHTML = list.filter(function (m) { return m.m.slice(0, 4) === year; }).map(function (m) {
       var now = '<tr' + (m.m === d.summary.month ? ' class="is-now"' : '') + '><td>' + esc(m.m.slice(5)) + '月</td>', cell = function (v) { return '<td>' + (v ? KK.yen(v) : '<span class="muted">—</span>') + '</td>'; };
       if (both) { return now + cell(m.me) + cell(m.partner) + cell(m.sum != null ? m.sum : m.me + m.partner) + '</tr>'; }
+      if (saving) {
+        var x = P.sync[list.indexOf(m)], g = x.end - Math.round(m.bal);
+        return now + '<td>' + KK.yen(m.bal) + '</td><td>' + KK.yen(x.end) + '</td><td class="' + (g ? g > 0 ? 'up' : 'dn' : '') + '">' + (g ? (g > 0 ? '+' : '−') + KK.yen(Math.abs(g)) : '<span class="muted">—</span>') + '</td></tr>';
+      }
       var diff = m.total ? m.plan - m.total : null, pct = m.plan ? Math.min(100, (m.total || 0) / m.plan * 100) : 0;
       return now + '<td>' + KK.yen(m.plan) + '</td><td>' + (m.total ? KK.yen(m.total) : '<span class="muted">—</span>') + '<span class="bar" aria-hidden="true"><i class="' + (diff != null && diff < 0 ? 'over' : '') + '" style="width:0" data-w="' + pct.toFixed(1) + '"></i></span></td><td class="' + (diff == null ? '' : diff >= 0 ? 'up' : 'dn') + '">' + (diff == null ? '<span class="muted">—</span>' : (diff >= 0 ? '+' : '−') + KK.yen(Math.abs(diff))) + '</td></tr>';
     }).join('');
