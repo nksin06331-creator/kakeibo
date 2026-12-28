@@ -8,15 +8,17 @@
  * ・1 行目の @OnlyCurrentDoc で、触れるのを「このスプレッドシートだけ」に限っています
  * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」の 5 シートだけです。
  *   「投資の評価額」シートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
- * ・シミュレーションのシート（本人・彼女・前提など）は読むだけで、書き換えません
- * ・行は消しません。削除はその行の「削除」にチェックを入れます
+ * ・「固定費」シートは、アプリの設定から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
+ *   自動計算の H・I 列には書きません。行を見分けるための ID を J 列に付けます
+ * ・ほかのシミュレーションのシート（本人・彼女・前提など）は読むだけで、書き換えません
+ * ・入力の行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
  *   どちらの携帯からも、ふたりのどちらの分でも入れたり直したりできます。「払う人」が届かなければ、合言葉の持ち主の分にします。
  *   彼女の携帯に本人の貯金の推計・予定・固定費も出すかは、「アプリ連携メモ」シートの「彼女の携帯にも全部出す」（はい／いいえ）で決めます
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 8;
+var VERSION = 9;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -112,6 +114,7 @@ function sync_(ops, who) {
 }
 
 function apply_(op, who) {
+  if (op.sheet === 'fixed') return applyFixed_(op.item || {}, who);
   var def = SHEETS[op.sheet];
   if (!def) throw new Error('sheet');
   var id = String(op.id || (op.item && op.item.id) || '');
@@ -148,6 +151,77 @@ function apply_(op, who) {
     return true;
   }
   throw new Error('op');
+}
+
+/* ===== 固定費：アプリの設定から足す・変える・消す =====
+   ・シミュの数式は A8:I40 を見ているので、行は増やさず、消すときも行ごとではなく中身を空にする
+   ・途中で金額が変わるときは、アプリが「前の行を終わらせる」と「新しい行を足す」を 1 回で送る。過去の月の計算は変わらない
+   ・何度届いても結果が同じになるように、変えた後の中身を丸ごと受け取る */
+var FIXED = { name: '固定費', top: 8, rows: 33, fields: ['name', 'amount', 'payer', 'start', 'end', 'method', 'memo'], idCol: 10 };
+
+/* 表を読む。ID がまだない行は「row-行番号」とみなす */
+function fixedRows_(sh) {
+  return sh.getRange(FIXED.top, 1, FIXED.rows, FIXED.idCol).getValues().map(function (r, i) {
+    var row = FIXED.top + i, o = { row: row, id: String(r[FIXED.idCol - 1] || (r[0] === '' ? '' : 'row-' + row)), from: num_(r[7]), to: num_(r[8]) };
+    FIXED.fields.forEach(function (f, c) { o[f] = f === 'amount' ? num_(r[c]) : String(r[c]); });
+    return o;
+  });
+}
+
+function applyFixed_(req, who) {
+  if (who !== ME) throw new Error('固定費は本人の端末から変えてください');
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(FIXED.name), rows = fixedRows_(sh);
+  var labels = ss.getSheetByName('まとめ').getRange('B7:AL7').getValues()[0].map(String);
+  var head = sh.getRange(FIXED.top - 1, FIXED.idCol), title = String(head.getValue());
+  if (title !== '' && title !== 'ID') throw new Error('「固定費」の J 列が空いていません');
+  /* 書き始める前に全部たしかめる（片方だけ書いて止まらないように） */
+  var puts = (req.puts || []).map(function (p) { return fixedItem_(p, labels); }), dels = (req.dels || []).map(String);
+  var byId = {}; rows.forEach(function (x) { if (x.id) byId[x.id] = x; });
+  var free = rows.filter(function (x) { return x.name === '' && x.amount === null && !x.id; });
+  dels.forEach(function (id) { if (byId[id]) { free.push(byId[id]); } });
+  puts.forEach(function (p) {
+    p.at = byId[p.id] || free.shift();
+    if (!p.at) throw new Error('固定費の表がいっぱいです（' + FIXED.rows + '行まで）');
+  });
+  if (title === '') {
+    head.setValue('ID');
+    rows.forEach(function (x) { if (x.id) sh.getRange(x.row, FIXED.idCol).setValue(x.id); });
+  }
+  dels.forEach(function (id) {
+    var x = byId[id]; if (!x) return;
+    sh.getRange(x.row, 1, 1, FIXED.fields.length).clearContent();
+    sh.getRange(x.row, FIXED.idCol).clearContent();
+    FIXED.fields.forEach(function (f) { x[f] = f === 'amount' ? null : ''; }); x.id = '';
+  });
+  puts.forEach(function (p) {
+    FIXED.fields.forEach(function (f, c) {
+      if (p.at[f] === p[f]) return;
+      var cell = sh.getRange(p.at.row, c + 1);
+      if (f !== 'amount') cell.setNumberFormat('@'); /* 「2027/01」が日付に変わらないように文字で入れる */
+      if (f === 'end' && p[f] === labels[0]) { /* いちばん最初の月は選択肢にないので、入れられるようにする */
+        var rule = cell.getDataValidation();
+        if (rule) cell.setDataValidation(rule.copy().setAllowInvalid(true).build());
+      }
+      cell.setValue(p[f]);
+    });
+    if (p.at.id !== p.id) sh.getRange(p.at.row, FIXED.idCol).setValue(p.id);
+  });
+  return true;
+}
+
+/* 1 件の中身をたしかめて、シートに書く形にする */
+function fixedItem_(p, labels) {
+  var text = function (v, n) { return String(v == null ? '' : v).replace(/^[\s=+]+/, '').slice(0, n); };
+  var o = { id: String(p.id || ''), name: text(p.name, 40), amount: value_('amount', p.amount), payer: String(p.payer), start: String(p.start), end: String(p.end), method: String(p.method), memo: text(p.memo, 200) };
+  if (!/^[\w-]{4,64}$/.test(o.id)) throw new Error('id');
+  if (!o.name || p.amount === '' || p.amount == null) throw new Error('固定費の名前か金額がありません');
+  if ([ME, PARTNER, '2人で割る'].indexOf(o.payer) < 0) throw new Error('固定費の払う人');
+  if (['クレカ', '口座引き落とし', 'カード・現金', 'その他'].indexOf(o.method) < 0) throw new Error('固定費の支払い方法');
+  var s = labels.indexOf(o.start), e = labels.indexOf(o.end);
+  if (s < 1 && ['今から', '引っ越しの翌月'].indexOf(o.start) < 0) throw new Error('固定費の始まる月');
+  if (e < 0 && o.end !== 'ずっと') throw new Error('固定費の終わる月');
+  if (e >= 0 && s > e) throw new Error('固定費の終わる月が、始まる月より前です');
+  return o;
 }
 
 /* 値をシート用に直す：日付は日付、金額は数値、ほかは文字 */
@@ -241,9 +315,7 @@ function readPartner_() {
 
 function readAll_() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz), memo = memo_(ss);
-  var fx = ss.getSheetByName('固定費').getRange('A8:I40').getValues().filter(function (r) { return r[0] !== '' && r[1] !== ''; }).map(function (r) {
-    return { name: String(r[0]), amount: num_(r[1]), payer: String(r[2]), start: String(r[3]), end: String(r[4]), method: String(r[5]), memo: String(r[6]), from: num_(r[7]), to: num_(r[8]) };
-  });
+  var fx = fixedRows_(ss.getSheetByName(FIXED.name)).filter(function (f) { return f.name !== '' && f.amount !== null; });
   var fixedOf = function (who) { return fx.filter(function (f) { return f.payer === who || f.payer === '2人で割る'; }); };
   var me = mine_(ss, tz), labels = me.months.map(function (m) { return m.m; }), both = both_(rows, labels, me.summary.month);
   var partner = partner_(ss, rows, labels, me.summary.month);
@@ -251,9 +323,10 @@ function readAll_() {
   /* ふたりの予定の月末残高は、出産・育児の分も入っている「まとめ」の「2人の合計」を使う */
   var tot = simRows_(ss, 'まとめ', labels), joint = labels.map(function (m, i) { return tot('2人の合計', i); });
   /* 実績とシミュの同期。シートの項目名が変わるなどで計算できないときは、同期なしで今まで通り動かす */
-  var jointSync = null;
+  var jointSync = null, fixedShare = null;
   try {
     var pre = pre_(ss);
+    fixedShare = pre('本人の負担割合（初期費用・家電家具・食費など）');
     me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME, memo.monthly[ME] || 0);
     /* 貯金の推計にも、入れた賞与の月の労金預金を足す（最後の残高のあとの分だけ） */
     me.sync.forEach(function (x) {
@@ -263,7 +336,7 @@ function readAll_() {
     partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER, memo.monthly[PARTNER] || 0);
     jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
   } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
-  return { persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+  return { persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
 }
 
 /* 本人：「月次サマリー」シートの計算をそのまま使う */
