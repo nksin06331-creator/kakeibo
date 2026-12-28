@@ -6,12 +6,15 @@
  * データをやり取りします。使い方は README の「最初の設定」を見てください。
  *
  * ・1 行目の @OnlyCurrentDoc で、触れるのを「このスプレッドシートだけ」に限っています
- * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」「家具・家電・日用品」の 6 シートだけです。
- *   「投資の評価額」「家具・家電・日用品」のシートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
+ * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」「家具・家電・日用品」「貯金の目標」の 7 シートです。
+ *   「投資の評価額」「家具・家電・日用品」「貯金の目標」のシートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
  * ・「固定費」シートは、アプリの設定から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
  *   自動計算の H・I 列には書きません。行を見分けるための ID を J 列に付けます
  * ・「本人」「彼女」シートは、アプリの設定から見込みを変えたときに、給料・賞与・生活費などの行の、選んだ月のセルだけを書き換えます
- * ・ほかのシミュレーションのシート（前提・まとめなど）は読むだけで、書き換えません
+ * ・「年間イベント」シートは、アプリの「大きな予定」から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
+ *   行を見分けるための ID を H 列に付けます
+ * ・「前提」シートは、アプリの「大きな予定」から変えたときに、引っ越しと車の項目の値（B 列）だけを書き換えます。自動計算のセルには書きません
+ * ・ほかのシミュレーションのシート（まとめなど）は読むだけで、書き換えません
  * ・入力の行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
  *   どちらの携帯からも、ふたりのどちらの分でも入れたり直したりできます。「払う人」が届かなければ、合言葉の持ち主の分にします。
@@ -19,7 +22,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 11;
+var VERSION = 12;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -31,11 +34,14 @@ var SHEETS = {
   /* 「残高」に混ぜると「月次サマリー」の貯金の推計が狂うので、別のシートにする */
   asset: { name: '投資の評価額', auto: true, cols: { id: 'ID', date: '日付', amount: '評価額', kind: '種類', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
   /* 買ったものの記録だけ。同じ買い物がカード請求や支出にも入るので、貯金や支出の計算には使わない（readAll_ で分ける） */
-  buy: { name: '家具・家電・日用品', auto: true, cols: { id: 'ID', date: '買った日', name: '買ったもの', amount: '金額', kind: '分類', payer: '払った人', memo: 'メモ', created: '登録日時', deleted: '削除' } }
+  buy: { name: '家具・家電・日用品', auto: true, cols: { id: 'ID', date: '買った日', name: '買ったもの', amount: '金額', kind: '分類', payer: '払った人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
+  /* 目標そのものだけ。いまの額や届くかどうかは、アプリが見込みと比べて出す */
+  goal: { name: '貯金の目標', auto: true, cols: { id: 'ID', name: '目標の名前', amount: '目標の額', due: 'いつまで', kind: 'だれの', basis: '数えるもの', created: '登録日時', deleted: '削除' } }
 };
+var TEXT = ['name', 'due']; /* 日付や数字に変わらないように、文字で入れる項目 */
 /* アプリから直してよい項目（ID・登録日時は直さない） */
 var ME = '本人', PARTNER = '彼女'; /* シートの「払う人」の値と同じ */
-var EDITABLE = ['date', 'name', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted', 'nisa'];
+var EDITABLE = ['date', 'name', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted', 'nisa', 'due', 'basis'];
 
 /** 最初に 1 回だけ実行する：合言葉を作って実行ログに表示する */
 function setup() {
@@ -119,6 +125,8 @@ function sync_(ops, who) {
 function apply_(op, who) {
   if (op.sheet === 'fixed') return applyFixed_(op.item || {}, who);
   if (op.sheet === 'plan') return applyPlan_(op.item || {}, who);
+  if (op.sheet === 'event') return applyEvent_(op.item || {}, who);
+  if (op.sheet === 'big') return applyBig_(op.item || {}, who);
   var def = SHEETS[op.sheet];
   if (!def) throw new Error('sheet');
   var id = String(op.id || (op.item && op.item.id) || '');
@@ -142,7 +150,7 @@ function apply_(op, who) {
     });
     /* 数式の列（月の自動計算など）には書かない */
     var writable = fields_.map(function (f) { return map[f]; });
-    if (map.name !== undefined) sh.getRange(r, map.name + 1).setNumberFormat('@'); /* 品名が日付や数字に変わらないように */
+    TEXT.forEach(function (f) { if (map[f] !== undefined) sh.getRange(r, map[f] + 1).setNumberFormat('@'); });
     writable.forEach(function (c) { sh.getRange(r, c + 1).setValue(vals[c]); });
     return true;
   }
@@ -287,6 +295,158 @@ function applyPlan_(req, who) {
   return true;
 }
 
+/* ===== 年間イベント：アプリの「大きな予定」から足す・変える・消す =====
+   ・シミュの数式は 6〜30 行目を見ているので、行は増やさず、消すときも行ごとではなく中身を空にする
+   ・固定費と同じく、変えた後の中身を丸ごと受け取る（何度届いても結果が同じになる） */
+var EVENT = { name: '年間イベント', top: 6, rows: 25, fields: ['name', 'amount', 'payer', 'month', 'repeat', 'year', 'memo'], idCol: 8 };
+
+function eventRows_(sh) {
+  return sh.getRange(EVENT.top, 1, EVENT.rows, EVENT.idCol).getValues().map(function (r, i) {
+    var row = EVENT.top + i, o = { row: row, id: String(r[EVENT.idCol - 1] || (r[0] === '' ? '' : 'ev-' + row)) };
+    EVENT.fields.forEach(function (f, c) { o[f] = f === 'amount' || f === 'month' || f === 'year' ? num_(r[c]) : String(r[c]); });
+    return o;
+  });
+}
+
+function eventItem_(p) {
+  var text = function (v, n) { return String(v == null ? '' : v).replace(/^[\s=+]+/, '').slice(0, n); };
+  var o = { id: String(p.id || ''), name: text(p.name, 40), amount: value_('amount', p.amount), payer: String(p.payer), month: Number(p.month), repeat: String(p.repeat), year: Number(p.year), memo: text(p.memo, 200) };
+  if (!/^[\w-]{4,64}$/.test(o.id)) throw new Error('id');
+  if (!o.name || p.amount === '' || p.amount == null) throw new Error('行事の名前か金額がありません');
+  if ([ME, PARTNER, '2人で割る'].indexOf(o.payer) < 0) throw new Error('行事の払う人');
+  if (['毎年', '1回だけ'].indexOf(o.repeat) < 0) throw new Error('行事のくり返し');
+  if (!(o.month >= 1 && o.month <= 12 && o.month % 1 === 0) || !(o.year >= 2020 && o.year <= 2100 && o.year % 1 === 0)) throw new Error('行事の月');
+  return o;
+}
+
+function applyEvent_(req, who) {
+  if (who !== ME) throw new Error('大きな予定は本人の端末から変えてください');
+  var sh = SpreadsheetApp.getActive().getSheetByName(EVENT.name), rows = eventRows_(sh);
+  var head = sh.getRange(EVENT.top - 1, EVENT.idCol), title = String(head.getValue());
+  if (title !== '' && title !== 'ID') throw new Error('「年間イベント」の H 列が空いていません');
+  var puts = (req.puts || []).map(eventItem_), dels = (req.dels || []).map(String), byId = {};
+  rows.forEach(function (x) { if (x.id) byId[x.id] = x; });
+  var free = rows.filter(function (x) { return x.name === '' && x.amount === null && !x.id; });
+  dels.forEach(function (id) { if (byId[id]) free.push(byId[id]); });
+  puts.forEach(function (p) {
+    p.at = byId[p.id] || free.shift();
+    if (!p.at) throw new Error('年間イベントの表がいっぱいです（' + EVENT.rows + '行まで）');
+  });
+  if (title === '') {
+    head.setValue('ID');
+    rows.forEach(function (x) { if (x.id) sh.getRange(x.row, EVENT.idCol).setValue(x.id); });
+  }
+  dels.forEach(function (id) {
+    var x = byId[id]; if (!x) return;
+    sh.getRange(x.row, 1, 1, EVENT.fields.length).clearContent();
+    sh.getRange(x.row, EVENT.idCol).clearContent();
+    EVENT.fields.forEach(function (f) { x[f] = f === 'amount' || f === 'month' || f === 'year' ? null : ''; }); x.id = '';
+  });
+  puts.forEach(function (p) {
+    EVENT.fields.forEach(function (f, c) {
+      if (p.at[f] === p[f]) return;
+      var cell = sh.getRange(p.at.row, c + 1);
+      if (f === 'name' || f === 'memo') cell.setNumberFormat('@');
+      cell.setValue(p[f]);
+    });
+    if (p.at.id !== p.id) sh.getRange(p.at.row, EVENT.idCol).setValue(p.id);
+  });
+  return true;
+}
+
+/* ===== 引っ越しと車：「前提」シートの B 列を、アプリの「大きな予定」から変える =====
+   ・A 列の項目名で行を探す。（自動）のセルや数式のセルには書かない
+   ・pick は、そのセルの選択肢（入力規則）にあるものだけを受け付ける */
+var BIG = {
+  moveMonth: { re: /^引っ越す月$/, type: 'pick' },
+  moveCost: { re: /^初期費用$/, type: 'yen' },
+  moveGoods: { re: /^家電・家具・日用品（初期費用）$/, type: 'yen' },
+  share: { re: /^本人の負担割合/, type: 'rate', max: 1 },
+  carWay: { re: /^車の買い方$/, type: 'pick' },
+  carMonth: { re: /車を買う月$/, type: 'pick' },
+  carPrice: { re: /^車の購入額/, type: 'yen' },
+  carDown: { re: /^ローンの頭金/, type: 'yen' },
+  carKeep: { re: /車を買うときに手元に残す貯金$/, type: 'yen' },
+  carRate: { re: /^ローンの金利/, type: 'rate', max: 0.2 },
+  carYears: { re: /^ローンの返済年数$/, type: 'years' },
+  oldPrice: { re: /の売却額$/, type: 'yen' },
+  oldIn: { re: /の売却額を新しい車の頭金に入れる？$/, type: 'pick' },
+  oldMonth: { re: /を売る月$/, type: 'pick' }
+};
+/* シミュが計算した車の内訳（読むだけ） */
+var CAR_AUTO = { trade: /^（自動）車の頭金に回す/, downAll: /^（自動）.*貯金から入れる頭金/, loanAll: /^（自動）ローンの借入額（全部/, payAll: /^（自動）ローンの月々の返済（全部/, loanSet: /^（自動）ローンの借入額（「ローンで買う/, paySet: /^ローンの月々の返済/ };
+
+function bigRows_(ss) {
+  var sh = ss.getSheetByName('前提'), names = sh.getRange('A1:A100').getValues().map(function (r) { return String(r[0]); });
+  return { sh: sh, find: function (re, auto) {
+    for (var i = 0; i < names.length; i++) if (re.test(names[i]) && (auto || names[i].charAt(0) !== '（')) return i + 1;
+    throw new Error('「前提」に引っ越し・車の項目がありません');
+  } };
+}
+/* 選択欄の選択肢。金額や月以外の値（買わない など）もシートのとおりに返す */
+function choices_(cell) {
+  var rule = cell.getDataValidation(); if (!rule) return [];
+  var c = rule.getCriteriaValues()[0], list = c && c.getValues ? c.getValues().map(function (r) { return r[0]; }) : Array.isArray(c) ? c : [];
+  return list.map(String).filter(function (v) { return v !== ''; });
+}
+function big_(ss) {
+  var at = bigRows_(ss), out = { car: {} };
+  Object.keys(BIG).forEach(function (k) {
+    var cell = at.sh.getRange(at.find(BIG[k].re), 2), pick = BIG[k].type === 'pick', v = cell.getValue();
+    out[k] = { v: pick ? String(v) : num_(v) };
+    if (pick) out[k].opts = choices_(cell);
+  });
+  Object.keys(CAR_AUTO).forEach(function (k) { out.car[k] = Math.round(num_(at.sh.getRange(at.find(CAR_AUTO[k], true), 2).getValue()) || 0); });
+  return out;
+}
+function applyBig_(req, who) {
+  if (who !== ME) throw new Error('大きな予定は本人の端末から変えてください');
+  var at = bigRows_(SpreadsheetApp.getActive()), vals = req.vals || {};
+  /* 書き始める前に全部たしかめる */
+  var puts = Object.keys(vals).map(function (k) {
+    if (!Object.prototype.hasOwnProperty.call(BIG, k)) throw new Error('大きな予定の項目');
+    var def = BIG[k], cell = at.sh.getRange(at.find(def.re), 2), v = vals[k];
+    if (cell.getFormula() !== '') throw new Error('「前提」の数式のセルには書けません');
+    if (def.type === 'pick') { v = String(v); if (choices_(cell).indexOf(v) < 0) throw new Error('大きな予定の選択肢'); }
+    else if (v === '' || v == null) throw new Error('大きな予定の金額');
+    else if (def.type === 'yen') v = value_('amount', v);
+    else {
+      v = Number(v);
+      /* シミュの表は 3 年分で、返済が終わる月を見ていないので、3 年より短い返済は受け付けない */
+      if (!isFinite(v) || (def.type === 'years' ? v % 1 !== 0 || v < 3 || v > 10 : v < 0 || v > def.max)) throw new Error('大きな予定の割合か年数');
+    }
+    return { cell: cell, v: v, pick: def.type === 'pick' };
+  });
+  puts.forEach(function (p) { if (p.pick) p.cell.setNumberFormat('@'); p.cell.setValue(p.v); });
+  return true;
+}
+/* 引っ越し・行事・車の、月ごとの出入り（シミュの行をそのまま。出ていくお金は負の数） */
+function flows_(ss, labels) {
+  var pick = function (name, defs) {
+    var sh = ss.getSheetByName(name), v = sh.getRange(1, 1, 40, sh.getLastColumn()).getValues(), head = [], out = {};
+    v.forEach(function (r) { if (r[0] === '項目' && !head.length) head = r.map(String); });
+    Object.keys(defs).forEach(function (k) {
+      var row = v.filter(function (r) { return defs[k].test(String(r[0])); })[0];
+      if (!row) throw new Error('「' + name + '」に大きな予定の行がありません');
+      out[k] = labels.map(function (m) { var c = head.indexOf(m); return c > 0 ? Math.round(num_(row[c]) || 0) : 0; });
+    });
+    return out;
+  };
+  return { me: pick(ME, { move: /^引っ越しの一時費用/, event: /^年間イベント/, sell: /の売却（/ }), partner: pick(PARTNER, { move: /^引っ越しの一時費用/, event: /^年間イベント/, car: /^車の購入/ }) };
+}
+
+/* ===== 1年のふり返り：月・人・分類ごとの合計（最近の入力より前の分も入る） ===== */
+function stats_(rows) {
+  var by = {}, out = [];
+  rows.forEach(function (it) {
+    if (['expense', 'card', 'income'].indexOf(it.sheet) < 0 || !it.date) return;
+    var m = it.date.slice(0, 7).replace('-', '/'), n = String((it.sheet === 'expense' ? it.cat : it.sheet === 'card' ? it.card : it.kind) || ''), k = [m, it.payer, it.sheet, n].join('|');
+    if (!by[k]) out.push(by[k] = { m: m, who: it.payer, sheet: it.sheet, name: n, amount: 0, n: 0 });
+    by[k].amount += it.amount || 0; by[k].n++;
+  });
+  return out;
+}
+
 /* 値をシート用に直す：日付は日付、金額は数値、ほかは文字 */
 function value_(f, v) {
   if (v === undefined || v === null) return '';
@@ -300,6 +460,7 @@ function value_(f, v) {
     if (!isFinite(n) || n < 0 || n > 99999999) throw new Error('amount');
     return n;
   }
+  if (f === 'due' && !/^\d{4}\/\d{2}$/.test(String(v))) throw new Error('目標の月');
   if (f === 'name') return String(v).replace(/^[\s=+]+/, '').slice(0, 40);
   return String(v).slice(0, 200);
 }
@@ -317,7 +478,7 @@ function colMap_(sh, def) {
   return map;
 }
 
-/* 入力のシート。auto のシート（投資の評価額、家具・家電・日用品）は、なければ作る */
+/* 入力のシート。auto のシート（投資の評価額、家具・家電・日用品、貯金の目標）は、なければ作る */
 function sheet_(def) {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(def.name);
   if (sh || !def.auto) return sh;
@@ -371,7 +532,9 @@ function readPartner_() {
   var o = readAll_(), share = o.share;
   o.summary = { month: o.persons.me.summary.month }; o.months = []; o.fixed = [];
   if (!share) {
-    delete o.persons.me; delete o.joint; delete o.jointSync; delete o.buyBudget;
+    delete o.persons.me; delete o.joint; delete o.jointSync; delete o.buyBudget; delete o.big; delete o.events; delete o.flows;
+    o.goals = o.goals.filter(function (g) { return g.kind === PARTNER; });
+    o.stats = o.stats.filter(function (x) { return x.sheet !== 'income' || x.who === PARTNER; });
     o.recent = o.recent.filter(function (it) { return it.sheet !== 'asset' || it.payer === PARTNER; });
     o.recent.forEach(function (it) { if (it.payer !== PARTNER) delete it.nisa; });
   }
@@ -380,7 +543,7 @@ function readPartner_() {
 
 function readAll_() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), every = rows_(ss, tz), memo = memo_(ss);
-  var isBuy = function (it) { return it.sheet === 'buy'; }, buys = every.filter(isBuy), rows = every.filter(function (it) { return !isBuy(it); });
+  var only = function (k) { return every.filter(function (it) { return it.sheet === k; }); }, buys = only('buy'), goals = only('goal'), rows = every.filter(function (it) { return it.sheet !== 'buy' && it.sheet !== 'goal'; });
   var fx = fixedRows_(ss.getSheetByName(FIXED.name)).filter(function (f) { return f.name !== '' && f.amount !== null; });
   var fixedOf = function (who) { return fx.filter(function (f) { return f.payer === who || f.payer === '2人で割る'; }); };
   var me = mine_(ss, tz), labels = me.months.map(function (m) { return m.m; }), both = both_(rows, labels, me.summary.month);
@@ -405,7 +568,13 @@ function readAll_() {
   /* 家具・家電・日用品の予算は、シミュの引っ越しの見込みをそのまま使う */
   var budget = null;
   try { budget = pre_(ss)('家電・家具・日用品（初期費用）'); } catch (err) { console.warn('予算を読めません：' + err); }
-  return { buys: buys, buyBudget: budget, persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+  /* 大きな予定（引っ越し・車・行事）。シートの項目名が変わるなどで読めないときは、この画面だけ出さない */
+  var big = null, events = null, flows = null;
+  try {
+    flows = flows_(ss, labels); events = eventRows_(ss.getSheetByName(EVENT.name)).filter(function (e) { return e.name !== '' && e.amount !== null; });
+    big = big_(ss);
+  } catch (err) { console.warn('大きな予定を読めません：' + err); big = events = flows = null; }
+  return { big: big, events: events, flows: flows, goals: goals, stats: stats_(rows), buys: buys, buyBudget: budget, persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
 }
 
 /* 本人：「月次サマリー」シートの計算をそのまま使う */
