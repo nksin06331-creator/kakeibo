@@ -210,6 +210,61 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .edit-bar{display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:4px 4px 4px 16px;border-radius:12px;background:var(--acc-soft);color:var(--acc);font-size:14px;font-weight:500}
 .edit-bar button{margin-left:auto;height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--surface);color:var(--ink);font-weight:500}
 
+/* 金額のボタン（自作：スマホだけ。端末のキーボードは保存ボタンを隠すので、金額はこのボタンで打つ）
+   html[data-pad]：ボタンが出ている間。支払い方法・日付・メモはボタンの上の 1 行にまとめ、入力欄を詰めて 1 画面に収める */
+.pad{display:none}
+@media(max-width:767px){
+.btn-add[hidden]{display:none}
+.pad{display:block;position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:34;padding:8px 12px;border-radius:20px 20px 0 0;background:var(--surface);box-shadow:0 -1px 0 var(--line),0 -12px 32px -20px rgba(17,17,17,.28);transform:translateY(110%);visibility:hidden;transition:transform .42s var(--soft),visibility 0s .42s}
+[data-pad] .pad{transform:none;visibility:visible;transition:transform .42s var(--soft),visibility 0s}
+.pad-op{display:flex;gap:6px;margin-bottom:8px}
+.pad-op>*{min-width:0}
+.pad-op .pm{flex:1.2}
+.pad-op>button{flex:1}
+.pad-op :is(button,.inp.dt){justify-content:center;width:100%;height:44px;padding:0 10px;border:0;border-radius:12px;background:var(--bg);box-shadow:none;font-size:14px;font-weight:500;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad-op .has{color:var(--ink);font-weight:700}
+.pad-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:48px;gap:6px}
+.pad-k button{border:0;border-radius:12px;background:var(--surface-2);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pad-k button:active{background:var(--line-2)}
+.pad-k .fn{background:var(--bg);font-size:14px;color:var(--ink-2)}
+.pad-k .fn svg{width:24px;height:24px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pad-k .ok{grid-column:4;grid-row:3/5;padding:0 4px;background:var(--acc-soft);color:var(--acc);font-size:16px;font-weight:700}
+.pad-k .ok:active{background:var(--acc-h)}
+.pad-k .ok.is-ready{background:var(--acc);color:var(--acc-ink)}
+.pad-k .ok small{display:block;overflow:hidden;font-size:12px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+[data-pad] .main{padding-bottom:calc(64px + env(safe-area-inset-bottom) + 280px)}
+[data-pad] .top{margin-bottom:0}
+[data-pad] .add-wrap{padding:12px 16px}
+[data-pad] #v-add :is(#f-method,#f-date,#f-memo,#f-btns){display:none}
+[data-pad] #v-add .fld{margin-top:12px}
+[data-pad] #v-add #f-who{margin:0 0 8px}
+[data-pad] #v-add :is(#f-who,#f-cat)>.lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-pad] .u035{margin-top:4px}
+[data-pad] .u035-to,[data-pad] .u035-chips{display:none}
+[data-pad] .u035-amt{height:56px;margin-top:4px}
+[data-pad] .u035-num{font-size:32px}
+[data-pad] .u035-sub{margin:0}
+[data-pad] #v-add[data-type=expense] .u035:not(.is-shake) .u035-sub{display:none}
+[data-pad] .u035-caret{opacity:1;animation:u035-blink 1s steps(1) infinite}
+[data-pad] #v-add .fld#f-cat{margin-top:8px}
+[data-pad] .u019-list{gap:6px}
+[data-pad] .u019-chip{padding:0 12px}
+[data-pad] .u019-chip[aria-pressed="true"]{padding-left:8px}
+[data-pad] .u019-chip[aria-pressed="true"] i{width:14px;margin-right:2px}
+[data-pad] .u019-chip[aria-pressed="true"] svg{width:14px}
+/* 続けて入れられるように、知らせはボタンに重ねず上に出す */
+[data-at=add] .u435{top:calc(env(safe-area-inset-top) + 8px);bottom:auto}
+[data-at=add] .goal{top:calc(env(safe-area-inset-top) + 80px)}
+}
+/* ブラウザの中や背の低い携帯では、題字をしまって分類まで見えるようにする */
+@media(max-width:767px) and (max-height:739px){
+[data-pad] .top{display:none}
+[data-pad] .main{padding-top:calc(env(safe-area-inset-top) + 8px)}
+[data-pad] .add-wrap{padding:8px 16px}
+[data-pad] .u035{margin-top:0}
+.pad-k{grid-auto-rows:44px;gap:5px}
+}
+
 /* 設定（自作：フォームの配置） */
 .set{max-width:640px}
 .set p{margin:8px 0 0;color:var(--ink-3);font-size:12px}
@@ -359,7 +414,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
     if (!b) { b = document.createElement('span'); b.className = 'u417-bd'; b.setAttribute('aria-hidden', 'true'); a.appendChild(b); }
     b.textContent = n; a.setAttribute('aria-label', '入力（未送信 ' + n + '件）');
   });
-  set('home'); applyRail();
+  set('add'); applyRail();
   function snap() { pl.style.transition = 'none'; slide(); void pl.offsetWidth; pl.style.transition = ''; }
   snap();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(snap);
@@ -370,10 +425,10 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 <main class="main">
  <div class="wrap">
   <header class="top">
-    <h1 id="pageTitle">ホーム</h1><span class="date" id="pageDate"></span>
+    <h1 id="pageTitle">入力</h1><span class="date" id="pageDate"></span>
     <div class="top-r">
       <button class="sync press" type="button" id="syncBtn" aria-label="今すぐ読み込み直す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v3h3M4 13a8 8 0 0 0 14.5 4.5M20 20v-3h-3"/></svg><span id="syncTx">未接続</span></button>
-      <button class="btn-add press" type="button" id="addTop"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>入力</button>
+      <button class="btn-add press" type="button" id="addTop" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>入力</button>
     </div>
   </header>
 
@@ -381,7 +436,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
   <div class="ux u039 who" id="whoSw" hidden><div class="u039-tabs" role="tablist" aria-label="誰の家計簿を見るか"><span class="u039-pill" aria-hidden="true"></span><button class="u039-tab" type="button" role="tab" data-m="本人"></button><button class="u039-tab" type="button" role="tab" data-m="彼女"></button><button class="u039-tab" type="button" role="tab" data-m="both">ふたり</button></div></div>
 
   <!-- ===== ホーム ===== -->
-  <section class="view is-on" id="v-home" aria-label="ホーム">
+  <section class="view" id="v-home" aria-label="ホーム">
     <div class="home-grid">
       <div class="panel" id="p-metric"></div>
       <div class="panel" id="p-sync" hidden>
@@ -399,7 +454,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
   </section>
 
   <!-- ===== 入力 ===== -->
-  <section class="view" id="v-add" aria-label="入力">
+  <section class="view is-on" id="v-add" data-type="expense" aria-label="入力">
     <div class="panel add-wrap">
       <div class="edit-bar" id="editBar" hidden><span id="editTx">この入力を直しています</span><button class="press" type="button" id="editCancel">やめる</button></div>
       <div class="fld" id="f-who" hidden><span class="lb">だれの分</span><div class="row" id="whoRow"></div></div>
@@ -411,9 +466,9 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
       <div class="fld" id="f-pot" hidden><span class="lb">どの残高</span><div class="row" id="potRow"></div></div>
       <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div><p class="hint" id="bonusHint" hidden></p></div>
       <div class="fld" id="f-method"><span class="lb">支払い方法</span><div class="row" id="methodRow"></div></div>
-      <div class="fld"><span class="lb" id="dateLb">日付</span><div class="row"><button class="ch press" type="button" data-day="0">今日</button><button class="ch press" type="button" data-day="-1">昨日</button><input class="inp" type="date" id="dateIn" aria-labelledby="dateLb"></div></div>
-      <div class="fld"><label for="memoIn">メモ（なくても大丈夫）</label><input class="inp" id="memoIn" autocomplete="off" maxlength="100"></div>
-      <div class="btns"><button class="btn btn-ng press" type="button" id="delBtn" hidden>削除</button><button class="btn btn-main press" type="button" id="saveBtn">保存</button></div>
+      <div class="fld" id="f-date"><span class="lb" id="dateLb">日付</span><div class="row"><button class="ch press" type="button" data-day="0">今日</button><button class="ch press" type="button" data-day="-1">昨日</button><input class="inp" type="date" id="dateIn" aria-labelledby="dateLb"></div></div>
+      <div class="fld" id="f-memo"><label for="memoIn">メモ（なくても大丈夫）</label><input class="inp" id="memoIn" autocomplete="off" enterkeyhint="done" maxlength="100"></div>
+      <div class="btns" id="f-btns"><button class="btn btn-ng press" type="button" id="delBtn" hidden>削除</button><button class="btn btn-main press" type="button" id="saveBtn">保存</button></div>
     </div>
   </section>
 
@@ -996,7 +1051,10 @@ window.KK = (function () {
     if (first || was !== key) { var keep = was && was.indexOf(sc) === 0 && M[k]; was = key; if (!keep) ys = null; pick(first || keep ? Math.min(k, M.length - 1) : 0); }
     else { ys = toY(M[k]); paint(M[k], ys); show(k, false); }
   });
-  window.addEventListener('resize', function () { if (M[k] && ys) { grid(M[k]); paint(M[k], ys); } });
+  function redraw() { if (M[k] && ys) { grid(M[k]); paint(M[k], ys); } }
+  window.addEventListener('resize', redraw);
+  /* 開いた直後は入力画面で、ホームは隠れたまま描かれる。出したときに本当の幅で描き直す */
+  document.addEventListener('kk:view', function (e) { if (e.detail === 'home') redraw(); });
 })();
 </script>
 
@@ -1294,6 +1352,12 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   document.addEventListener('kk:cat', function (e) { catEl.textContent = e.detail ? '・' + e.detail : ''; });
   document.addEventListener('kk:set-amount', function (e) { yen = e.detail || 0; prev = ''; draw(); });
   document.addEventListener('kk:amount-shake', function () { shake('金額を入れてください'); real.focus(); });
+  /* 画面の中の数字ボタンから：'back'＝1字消す、'clear'＝全部消す、ほかは後ろに足す */
+  document.addEventListener('kk:key', function (e) {
+    var k = e.detail, t = k === 'clear' ? '' : k === 'back' ? String(yen).slice(0, -1) : (yen ? String(yen) : '') + k;
+    if (t.length > 8 && +t) return;
+    root.classList.remove('is-shake'); yen = +t || 0; draw();
+  });
   help = HELP.expense; draw();
 })();
 </script>
@@ -1976,6 +2040,12 @@ window.KKselect = (function () {
 })();
 </script>
 
+<!-- 金額のボタン（自作：スマホの入力画面だけ） -->
+<div class="pad" id="pad" role="group" aria-label="金額のボタン">
+  <div class="pad-op"><div class="pm" id="pmBox"><label for="pmSel" hidden>支払い方法</label><select id="pmSel"></select></div><button class="press" type="button" id="padDate"></button><button class="press" type="button" id="padMemo">メモ</button></div>
+  <div class="pad-k"><button class="press" type="button" data-k="1">1</button><button class="press" type="button" data-k="2">2</button><button class="press" type="button" data-k="3">3</button><button class="fn press" type="button" data-k="back" aria-label="1文字消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5H20v13H8.5L3 12zM11 9.5l5 5M16 9.5l-5 5"/></svg></button><button class="press" type="button" data-k="4">4</button><button class="press" type="button" data-k="5">5</button><button class="press" type="button" data-k="6">6</button><button class="fn press" type="button" data-k="clear">クリア</button><button class="press" type="button" data-k="7">7</button><button class="press" type="button" data-k="8">8</button><button class="press" type="button" data-k="9">9</button><button class="ok press" type="button" id="padSave"><small id="padWho" hidden></small>保存</button><button class="press" type="button" data-k="00">00</button><button class="press" type="button" data-k="0">0</button><button class="press" type="button" data-k="000">000</button></div>
+</div>
+
 <!-- Lucian UX/UI Prompt #041 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 -->
 <!-- 変更点：業務ノートで本人好みに移植した版に合わせた。スマホ（767px 以下）だけ画面下に固定し、左のメニューの代わりにする。幅は画面いっぱい、高さ 64px＋端末の下の余白。
      タブを ホーム・入力・月ごと・設定 の 4 つに。選んでいないタブにも名前（12px）を出す。浮き上がる丸を黒の面に、選んだアイコンを白に。丸はばねで次のタブへ動く。
@@ -2046,7 +2116,7 @@ window.KKselect = (function () {
     b.textContent = n; a.setAttribute('aria-label', '入力（未送信 ' + n + '件）');
   });
   window.addEventListener('resize', function () { place(true); });
-  set('home', true);
+  set('add', true);
 })();
 </script>
 
@@ -2182,7 +2252,7 @@ var GNQr = (function () {
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* --- 画面の切り替え：メニューの順に合わせて左右からすべる（第3章の手ざわり 2） --- */
-  var ORDER = ['home', 'add', 'months', 'set'], TITLE = { home: 'ホーム', add: '入力', months: '月ごと', set: '設定' }, curView = 'home';
+  var ORDER = ['home', 'add', 'months', 'set'], TITLE = { home: 'ホーム', add: '入力', months: '月ごと', set: '設定' }, curView = 'add';
   function go(v) {
     if (ORDER.indexOf(v) < 0) v = 'home';
     var from = ORDER.indexOf(curView), to = ORDER.indexOf(v);
@@ -2192,12 +2262,48 @@ var GNQr = (function () {
     if (from !== to) { void el.offsetWidth; el.classList.add(to > from ? 'enter-r' : 'enter-l'); }
     $('pageTitle').textContent = editing && v === 'add' ? '入力を直す' : TITLE[v];
     $('addTop').hidden = v === 'add';
-    curView = v;
+    curView = v; document.documentElement.dataset.at = v;
     window.scrollTo(0, 0);
     if (v !== 'add' && editing) resetForm();
     else if (v !== 'add' && forWho) { forWho = ''; saveTx(); }
     document.dispatchEvent(new CustomEvent('kk:view', { detail: v }));
     if (v === 'home') setTimeout(function () { fresh = {}; }, 1800);
+    if (v === 'add') { pad(!editing); amountFocus(); } else padShow();
+  }
+  /* 金額のボタンを出す・しまう（スマホだけ）。メモやカード名を打つ間はしまい、金額を押すと戻る */
+  var small = window.matchMedia('(max-width: 767px)'), padOn = true, real = document.querySelector('.u035-real');
+  function padShow() {
+    document.documentElement.toggleAttribute('data-pad', padOn && small.matches && curView === 'add');
+    real.setAttribute('inputmode', small.matches ? 'none' : 'numeric');
+  }
+  function pad(on) { padOn = on; padShow(); }
+  /* PC は開いてすぐ数字を打てるように、金額に合わせておく */
+  function amountFocus() { if (!small.matches && curView === 'add') real.focus({ preventScroll: true }); }
+  small.addEventListener('change', padShow);
+  real.addEventListener('focus', function () { pad(true); });
+  real.addEventListener('click', function () { pad(true); });
+  real.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var c = document.querySelector('.u019-chip');
+    if (type === 'expense' && amount && !cat && c) c.focus(); else $('saveBtn').click();
+  });
+  $('pad').addEventListener('click', function (e) { var b = e.target.closest('[data-k]'); if (b) document.dispatchEvent(new CustomEvent('kk:key', { detail: b.dataset.k })); });
+  $('padSave').addEventListener('click', function () { $('saveBtn').click(); });
+  $('padDate').addEventListener('click', function () { $('dateInBt').click(); });
+  $('padMemo').addEventListener('click', function () { pad(false); $('memoIn').focus(); });
+  $('cardName').addEventListener('focus', function () { pad(false); });
+  $('memoIn').addEventListener('focus', function () { pad(false); });
+  $('memoIn').addEventListener('input', padTx);
+  ['cardName', 'memoIn'].forEach(function (id) { $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && small.matches) { e.preventDefault(); $(id).blur(); pad(true); window.scrollTo(0, 0); } }); });
+  /* ボタンの上の 1 行と保存ボタンに、いま入る内容を出す */
+  function padTx() {
+    var d = date.split('-'), t = date === KK.today(0) ? '今日' : date === KK.today(-1) ? '昨日' : +d[1] + '月' + +d[2] + '日', memo = $('memoIn').value.trim();
+    $('pmBox').hidden = type !== 'expense';
+    $('padDate').textContent = type === 'card' ? '引落 ' + t : t; $('padDate').setAttribute('aria-label', $('dateLb').textContent + '：' + t);
+    $('padDate').classList.toggle('has', date !== KK.today(0));
+    $('padMemo').textContent = memo || 'メモ'; $('padMemo').classList.toggle('has', !!memo);
+    $('padSave').classList.toggle('is-ready', !!amount && (type !== 'expense' || !!cat));
   }
   document.addEventListener('kk:go', function (e) { go(e.detail); });
   $('addTop').addEventListener('click', function () { go('add'); });
@@ -2208,7 +2314,17 @@ var GNQr = (function () {
     el.innerHTML = list.map(function (x) { return '<button class="ch press" type="button" aria-pressed="' + (x === cur) + '">' + esc(x) + '</button>'; }).join('');
     [].forEach.call(el.children, function (b) { b.addEventListener('click', function () { [].forEach.call(el.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); }); onPick(b.textContent); }); });
   }
-  chipRow($('methodRow'), METHODS, method, function (v) { method = v; });
+  /* 支払い方法は、最後に保存したものを次の最初の値にする */
+  try { var lastM = localStorage.getItem('kk-method'); if (METHODS.indexOf(lastM) >= 0) method = lastM; } catch (e) {}
+  $('pmSel').innerHTML = METHODS.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('');
+  KKselect($('pmSel'));
+  function setMethod(v) {
+    method = v;
+    if (METHODS.indexOf(v) >= 0) $('pmSel').value = v;
+    chipRow($('methodRow'), METHODS, v, setMethod);
+  }
+  $('pmSel').addEventListener('change', function () { setMethod($('pmSel').value); });
+  setMethod(method);
   chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; bonusHint(); });
   /* 賞与は振込額だけを入れる。労金預金に回る分は Code.gs が足す（版 7 から） */
   function bonusHint() {
@@ -2241,7 +2357,7 @@ var GNQr = (function () {
   function setDate(v) {
     date = v; $('dateIn').value = v;
     document.querySelectorAll('[data-day]').forEach(function (b) { b.setAttribute('aria-pressed', String(KK.today(+b.dataset.day) === v)); });
-    nisaRow(); bonusHint();
+    nisaRow(); bonusHint(); padTx();
   }
   document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
   KKdate($('dateIn'));
@@ -2254,11 +2370,12 @@ var GNQr = (function () {
     $('f-card').hidden = t !== 'card';
     $('f-kind').hidden = t !== 'income';
     $('dateLb').textContent = t === 'card' ? '引き落とし日' : '日付';
-    potRow(); nisaRow(); bonusHint();
+    $('v-add').dataset.type = t;
+    potRow(); nisaRow(); bonusHint(); padTx();
   }
   document.addEventListener('kk:type', function (e) { var changed = e.detail !== type; applyType(e.detail); if (changed && !editing) setDate(KK.today(0)); });
-  document.addEventListener('kk:amount', function (e) { amount = e.detail; nisaRow(); });
-  document.addEventListener('kk:cat', function (e) { cat = e.detail; });
+  document.addEventListener('kk:amount', function (e) { amount = e.detail; nisaRow(); padTx(); });
+  document.addEventListener('kk:cat', function (e) { cat = e.detail; padTx(); });
 
   /* 保存ボタンに、だれの分として入るかを出す（名前がまだ読めないときは「保存」だけ） */
   /* 前に使ったカード：押すと名前が入る。入っている名前と同じものに印を付ける */
@@ -2268,6 +2385,8 @@ var GNQr = (function () {
   function saveTx() {
     var d = KK.view(), named = d && d.names && d.names[KK.side(KK.me())], who = payer();
     $('saveBtn').textContent = named && !(editing && !KK.proxy()) ? KK.name(who) + 'の分として' + (editing ? '直す' : '保存') : editing ? '直して保存' : '保存';
+    $('padWho').hidden = !named; $('padWho').textContent = named ? KK.name(who) : '';
+    $('padSave').setAttribute('aria-label', $('saveBtn').textContent);
     $('f-who').hidden = !KK.proxy();
     $('whoRow').innerHTML = ['本人', '彼女'].map(function (w) { return '<button class="ch press" type="button" data-w="' + w + '" aria-pressed="' + (w === who) + '">' + esc(KK.name(w)) + '</button>'; }).join('');
   }
@@ -2287,6 +2406,7 @@ var GNQr = (function () {
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
     document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: '' }));
     $('memoIn').value = ''; $('cardName').value = ''; cardMark();
+    try { setMethod(localStorage.getItem('kk-method') || METHODS[0]); } catch (e) {}
     setDate(KK.today(0));
   }
   function openEdit(it) {
@@ -2296,7 +2416,7 @@ var GNQr = (function () {
     applyType(it.sheet);
     document.dispatchEvent(new CustomEvent('kk:type', { detail: it.sheet }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: it.amount }));
-    if (it.sheet === 'expense') { document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: it.cat })); method = it.method || METHODS[0]; chipRow($('methodRow'), METHODS, method, function (v) { method = v; }); }
+    if (it.sheet === 'expense') { document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: it.cat })); setMethod(it.method || METHODS[0]); }
     if (it.sheet === 'income') { kind = it.kind || KINDS[0]; chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; bonusHint(); }); }
     $('cardName').value = it.card || ''; cardMark();
     $('memoIn').value = it.memo || '';
@@ -2316,7 +2436,7 @@ var GNQr = (function () {
   function label(it, t) { return t === 'expense' ? (it.cat || '支出') : t === 'card' ? 'カード請求' + (it.card ? '（' + it.card + '）' : '') : t === 'income' ? (it.kind || '収入') : t === 'asset' ? (it.kind || '投資') + (it.kind === '財形など' ? 'の残高' : 'の評価額') : '残高'; }
   $('saveBtn').addEventListener('click', function () {
     if (!amount) { document.dispatchEvent(new CustomEvent('kk:amount-shake')); return; }
-    if (type === 'expense' && !cat) { document.dispatchEvent(new CustomEvent('kk:cat-shake')); return; }
+    if (type === 'expense' && !cat) { document.dispatchEvent(new CustomEvent('kk:cat-shake')); $('f-cat').scrollIntoView({ block: 'nearest' }); return; }
     if (!KK.cfg()) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '先に設定でスプレッドシートとつないでください', ng: true } })); return; }
     var it = item(), t = type, text = (it.payer !== KK.me() ? KK.name(it.payer) + 'の' : '') + label(it, t) + ' ' + amount.toLocaleString('ja-JP') + '円';
     if (editing) {
@@ -2328,10 +2448,14 @@ var GNQr = (function () {
       return;
     }
     var id = KK.add(t, it);
+    if (t === 'expense') try { localStorage.setItem('kk-method', method); } catch (e) {}
     if (t === 'balance') goal(it);
-    document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '保存しました：' + text, undo: function () { KKfade(id, function () { KK.remove(t, id); }); }, undoneText: '取り消しました' } }));
+    document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: amount.toLocaleString('ja-JP') + '円を保存（' + (it.payer !== KK.me() ? KK.name(it.payer) + 'の' : '') + label(it, t) + '）', undo: function () { KKfade(id, function () { KK.remove(t, id); }); }, undoneText: '取り消しました' } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
-    $('memoIn').value = ''; nisaPick = ''; nisaRow();
+    /* 続けて次を入れられるように、金額・分類・メモを空にして金額から始める。日付と「だれの分」は残す */
+    document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: '' }));
+    $('memoIn').value = ''; $('cardName').value = ''; cardMark(); nisaPick = ''; nisaRow(); padTx();
+    pad(true); amountFocus(); if (small.matches) window.scrollTo(0, 0);
   });
   $('delBtn').addEventListener('click', function () {
     if (!editing) return;
@@ -2760,11 +2884,27 @@ var GNQr = (function () {
   setDate(date);
   document.dispatchEvent(new CustomEvent('kk:data', { detail: KK.view() }));
   KK.status();
-  if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' }));
-  /* 新しい版が出たら、アプリを開き直したときに読み込み直す。入力や設定の途中では待ち、ホームか月ごとに移ったときにする */
+  /* 開いたら入力画面から始める。まだつないでいないときだけ設定を出す */
+  go(KK.cfg() ? 'add' : 'set');
+  if (KK.cfg()) KK.flush();
+  /* 何も入れかけていないか */
+  function idle() { return !amount && !cat && !editing && !$('memoIn').value && !$('cardName').value && !document.querySelector('.u436.is-open,.u431.is-open'); }
+  /* 閉じずに置いていたアプリに戻ったとき：日付が変わっていれば「今日」を合わせ直し、スマホで 10 分以上たっていれば入力画面から始める */
+  var away = 0, day = KK.today(0);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') { away = Date.now(); return; }
+    var now = KK.today(0);
+    if (now !== day) { setDate(date === day && !editing ? now : date); day = now; }
+    if (!small.matches || !away || Date.now() - away < 600000 || curView === 'set' || !idle()) return;
+    resetForm();
+    document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: 'expense', lock: false } }));
+    document.dispatchEvent(new CustomEvent('kk:type', { detail: 'expense' }));
+    go('add');
+  });
+  /* 新しい版が出たら、アプリを開き直したときに読み込み直す。入力や設定の途中では待ち、何も入れかけていないときにする */
   if ('serviceWorker' in navigator && /^(https:|http:\/\/localhost)/.test(location.href)) {
     var sw = navigator.serviceWorker, stale = false, had = !!sw.controller;
-    var renew = function () { if (stale && (curView === 'home' || curView === 'months') && !amount && !document.querySelector('.u436.is-open')) { stale = false; location.reload(); } };
+    var renew = function () { if (stale && curView !== 'set' && idle()) { stale = false; location.reload(); } };
     sw.addEventListener('controllerchange', function () { if (had) { stale = true; renew(); } had = true; });
     document.addEventListener('kk:view', function () { setTimeout(renew, 600); });
     sw.register('sw.js').then(function (r) {
