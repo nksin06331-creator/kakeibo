@@ -275,6 +275,24 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .state.is-ok i{background:var(--green)}
 .state.is-ng i{background:var(--red)}
 .code{word-break:break-all}
+.code:empty{display:none}
+[data-off] .on-only{display:none!important}
+#connEasy .btns+.btns{margin-top:8px}
+.more{display:block;min-height:44px;margin:12px auto -8px;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--acc);font-size:14px;font-weight:500}
+/* QR コードを読み取る画面（自作：Lucian にカメラの部品がないため） */
+.scan{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(17,17,17,.36);opacity:0;visibility:hidden;transition:opacity .25s var(--soft),visibility 0s .25s}
+.scan.is-open{opacity:1;visibility:visible;transition:opacity .25s var(--soft),visibility 0s}
+.scan-c{width:100%;max-width:384px;max-height:100%;overflow:auto;padding:20px;border-radius:24px;background:var(--surface);box-shadow:var(--sh-3);transform:translateY(16px) scale(.96);transition:transform .45s var(--soft)}
+.scan.is-open .scan-c{transform:none}
+.scan h2{font-size:16px}
+.scan-v{position:relative;margin-top:16px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#111111}
+.scan-v[hidden]{display:none}
+.scan-v video{display:block;width:100%;height:100%;object-fit:cover}
+.scan-v svg{position:absolute;inset:12%;width:76%;height:76%;fill:none;stroke:#FFFFFF;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;animation:scanB 1.8s ease-in-out infinite alternate}
+@keyframes scanB{to{transform:scale(.95)}}
+.scan.is-hit .scan-v svg{stroke:#51CF66;animation:none;transform:scale(.8);transition:transform .5s var(--spring)}
+.scan p{min-height:44px;margin:12px 0 0;font-size:14px;color:var(--ink-2)}
+.scan .btns{margin-top:12px}
 
 /* 固定費（自作：一覧とフォームの配置） */
 .fx{margin:12px -12px 0;padding:0;list-style:none}
@@ -297,10 +315,10 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 
 .qr{display:flex;align-items:flex-start;gap:24px;margin-top:16px;padding:16px;border-radius:16px;background:var(--bg);animation:qrIn .5s var(--spring) both}
 @keyframes qrIn{from{opacity:0;transform:scale(.96)}}
-.qr-img{flex:none;width:200px;max-width:100%;padding:8px;border-radius:12px;background:#FFFFFF;box-shadow:var(--sh-1)}
+.qr-img{flex:none;width:280px;max-width:100%;padding:8px;border-radius:12px;background:#FFFFFF;box-shadow:var(--sh-1)}
 .qr-img svg{display:block;width:100%;height:auto}
 .qr-text p:first-child{margin-top:0;color:var(--ink-2);font-size:14px}
-@media (max-width:767px){.qr{flex-direction:column;align-items:center}.qr-img{width:240px}}
+@media (max-width:767px){.qr{flex-direction:column;align-items:center}.qr-img{width:280px}}
 
 /* 目標に届いたとき（題材だけのうれしい瞬間）：実際の残高が予定の月末残高を超えた */
 .goal{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 16px);z-index:70;width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:12px 20px 12px 12px;border-radius:24px;background:var(--surface);box-shadow:var(--sh-3);transform:translate(-50%,-140%);visibility:hidden;transition:transform .7s var(--spring),visibility 0s .7s}
@@ -487,6 +505,11 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
   <!-- ===== 設定 ===== -->
   <section class="view" id="v-set" aria-label="設定">
     <div class="set">
+      <div class="panel" id="homePanel" hidden>
+        <h2>ホーム画面のアプリもつなぐ</h2>
+        <p>iPhone では、Safari とホーム画面のアプリは別々につなぎます。下のボタンでリンクをコピーし、ホーム画面のアプリを開いて「コピーしたリンクでつなぐ」を押してください。</p>
+        <div class="btns"><button class="btn btn-main press" type="button" id="homeBtn">リンクをコピー</button></div>
+      </div>
       <div class="panel owner-only" id="fxPanel" hidden>
         <div id="fxList">
           <h2>毎月の固定費</h2>
@@ -526,13 +549,21 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
           <div class="btns" id="plResetF"><button class="btn btn-ghost press" type="button" id="plReset">来月からを元の計算に戻す</button></div>
         </form>
       </div>
-      <div class="panel">
+      <div class="panel" id="connPanel">
         <h2>スプレッドシートとつなぐ</h2>
-        <p>Apps Script のウェブアプリの URL と、setup で出た合言葉を入れます。この端末にだけ保存されます。</p>
         <div class="state" id="connState"><i aria-hidden="true"></i><span id="connTx">まだつながっていません</span></div>
-        <div class="fld"><label for="urlIn">ウェブアプリの URL（コピーしたリンクでも可）</label><input class="inp" id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
-        <div class="fld"><label for="keyIn">合言葉</label><div class="pw"><input class="inp" id="keyIn" type="password" autocomplete="off"><button class="press" type="button" id="keyEye" aria-pressed="false" aria-controls="keyIn">見る</button></div></div>
-        <div class="btns"><button class="btn btn-main press" type="button" id="connBtn">つなぐ</button></div>
+        <div id="connEasy">
+          <p>つながっている端末の「設定」に出した QR コードを、このアプリで読み取ります。同じ携帯の Safari などでつながっているときは、そこでコピーしたリンクを貼ってください。</p>
+          <div class="btns"><button class="btn btn-main press" type="button" id="scanBtn">QR コードを読み取る</button></div>
+          <div class="btns"><button class="btn btn-ghost press" type="button" id="pasteBtn">コピーしたリンクでつなぐ</button></div>
+        </div>
+        <div id="connMan" hidden>
+          <p>Apps Script のウェブアプリの URL と、setup で出た合言葉を入れます。この端末にだけ保存されます。</p>
+          <div class="fld"><label for="urlIn">ウェブアプリの URL（コピーしたリンクでも可）</label><input class="inp" id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
+          <div class="fld"><label for="keyIn">合言葉</label><div class="pw"><input class="inp" id="keyIn" type="password" autocomplete="off"><button class="press" type="button" id="keyEye" aria-pressed="false" aria-controls="keyIn">見る</button></div></div>
+          <div class="btns"><button class="btn btn-main press" type="button" id="connBtn">つなぐ</button></div>
+        </div>
+        <button class="more press" type="button" id="connMore" aria-expanded="false" aria-controls="connMan">URL と合言葉を手で入れる</button>
         <p class="code" id="queueTx"></p>
       </div>
       <div class="panel">
@@ -540,27 +571,27 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
         <p>自動は 19時〜翌7時 を黒い画面にします。</p>
         <div class="row" id="themeRow" style="margin-top:12px"></div>
       </div>
-      <div class="panel owner-only">
+      <div class="panel owner-only on-only">
         <h2>パートナーの携帯</h2>
         <p>パートナーも自分の携帯で、同じ家計簿を使えます。ふたりの入力がどちらの携帯にも出ます。入力するときに、だれの分かを選べます。貯金の推計や固定費をパートナーの携帯にも全部出すかは、スプレッドシートの「アプリ連携メモ」で決めます。</p>
         <div class="btns"><button class="btn btn-main press" type="button" id="pqrBtn">パートナーをつなぐ（QR コード）</button></div>
         <div class="qr" id="pqrBox" hidden>
           <div class="qr-img" id="pqrImg"></div>
           <div class="qr-text">
-            <p>パートナーの携帯のカメラで読み取り、出てきたリンクを開いてもらいます。自分の携帯では読み取らないでください。</p>
+            <p>パートナーの携帯で、ホーム画面の家計簿を開き「QR コードを読み取る」を押して読み取ってもらいます。ブラウザで使うときは、携帯のカメラで読み取ります。自分の携帯では読み取らないでください。</p>
             <p>パートナー用の合言葉が入っています。ほかの人には見せないでください。</p>
             <div class="btns"><button class="btn btn-ghost press" type="button" id="pqrClose">QR コードを閉じる</button></div>
           </div>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel on-only">
         <h2>ほかの端末</h2>
         <p>QR コードかリンクで、この端末と同じスプレッドシートにつなげます。どちらにも合言葉が入っているので、人に見せないでください。</p>
         <div class="btns"><button class="btn btn-main press" type="button" id="qrBtn">携帯で接続する（QR コード）</button></div>
         <div class="qr" id="qrBox" hidden>
           <div class="qr-img" id="qrImg"></div>
           <div class="qr-text">
-            <p>携帯のカメラでこの QR コードを読み取り、出てきたリンクを開くと、同じスプレッドシートにつながります。</p>
+            <p>携帯のホーム画面から家計簿を開き、「設定」の「QR コードを読み取る」で、この QR コードを写します。ブラウザで使うときは、携帯のカメラで読み取って、出てきたリンクを開きます。</p>
             <p>合言葉が入っています。人に見せたり、写真に撮って残したりしないでください。</p>
             <div class="btns"><button class="btn btn-ghost press" type="button" id="qrClose">QR コードを閉じる</button></div>
           </div>
@@ -572,6 +603,15 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
   </section>
  </div>
 </main>
+</div>
+<div class="scan" id="scan" aria-hidden="true">
+  <div class="scan-c" role="dialog" aria-modal="true" aria-labelledby="scanT">
+    <h2 id="scanT">QR コードを読み取る</h2>
+    <div class="scan-v" id="scanBox"><video id="scanV" muted playsinline></video><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M2 20V10a8 8 0 0 1 8-8h10M80 2h10a8 8 0 0 1 8 8v10M98 80v10a8 8 0 0 1-8 8H80M20 98H10a8 8 0 0 1-8-8V80"/></svg></div>
+    <p id="scanTx" role="status"></p>
+    <div class="btns"><button class="btn btn-ghost press" type="button" id="scanP">写真から選ぶ</button><button class="btn btn-ghost press" type="button" id="scanX">やめる</button></div>
+    <input type="file" id="scanF" accept="image/*" hidden>
+  </div>
 </div>
 <div class="goal" id="goal" role="status" aria-live="polite"><span class="gi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16.5 9.5 11l3.5 3.5L20 7.5"/><path d="M15 7.5h5v5"/></svg></span><span><b id="goalTx">予定の月末残高を超えました</b><small id="goalSub"></small></span></div>
 
@@ -724,10 +764,11 @@ window.KK = (function () {
   function disconnect() { cfg = null; dropData(); try { localStorage.removeItem(LS.cfg); } catch (e) {} mark(); status(); emit('kk:data', null); }
 
   /* ほかの端末用のリンク：#c= の後ろに URL と合言葉（パートナー用は p も）。開いたらアドレス欄から消す */
+  function isUrl(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u); }
   function readLink(text) {
     var m = String(text).match(/#c=([^&]+)/);
     if (!m) return null;
-    try { var v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); return v.u && v.k ? { url: v.u, key: v.k, who: v.p ? '彼女' : '本人' } : null; } catch (e) { return null; }
+    try { var v = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); return isUrl(v.u) && v.k ? { url: v.u, key: v.k, who: v.p ? '彼女' : '本人' } : null; } catch (e) { return null; }
   }
   function makeLink(url, key, who) { return location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(who === '彼女' ? { u: url, k: key, p: 1 } : { u: url, k: key }))))); }
   function shareLink() { return cfg ? makeLink(cfg.url, cfg.key, me()) : ''; }
@@ -738,11 +779,13 @@ window.KK = (function () {
       text: 'この端末は、いま別の人の家計簿につながっています。' + (queue.length ? '未送信の入力 ' + queue.length + ' 件は消えます。' : ''),
       onOk: function () { queue = []; save(LS.queue, queue); go(); } });
   }
+  var viaLink = false;
   (function () {
     var v = readLink(location.hash);
     if (/^#c=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     mark();
     if (!v) return;
+    viaLink = true;
     if (!cfg || v.who === me()) { if (!cfg || cfg.key !== v.key) dropData(); cfg = v; save(LS.cfg, cfg); mark(); }
     /* 確認の画面は、ページの部品がそろってから出す */
     else document.addEventListener('DOMContentLoaded', function () { canSwitch(v.who, function () { connect(v.url, v.key, v.who); }); });
@@ -776,7 +819,7 @@ window.KK = (function () {
         if (t < 1) el._kkr = requestAnimationFrame(f);
       })(t0);
     },
-    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, synced: synced, name: name, status: status,
+    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, isUrl: isUrl, error: function () { return lastError; }, viaLink: function () { return viaLink; }, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, synced: synced, name: name, status: status,
     cfg: function () { return cfg; },
     add: function (sheet, item) { var id = uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
@@ -2630,6 +2673,8 @@ var GNQr = (function () {
   $('syD').firstChild.addEventListener('click', function () { var b = $('syD').firstChild, v = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(v)); b.textContent = v ? '今月の内訳を閉じる' : '今月の内訳を見る'; });
 
   /* --- 上の同期ボタンと設定 --- */
+  /* iPhone・iPad のブラウザで開いているか。ホーム画面のアプリとは保存場所が別なので、アプリ側のつなぎ方を案内する */
+  var iosTab = (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches, connOpen = false;
   $('syncBtn').addEventListener('click', function () { if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' })); });
   document.addEventListener('kk:status', function (e) {
     var s = e.detail;
@@ -2637,24 +2682,143 @@ var GNQr = (function () {
     $('syncBtn').classList.toggle('is-busy', s.busy); $('syncBtn').classList.toggle('is-ng', s.ng);
     var st = $('connState');
     st.classList.toggle('is-ok', s.connected); st.classList.toggle('is-ng', s.ng);
+    document.documentElement.toggleAttribute('data-off', !KK.cfg());
+    $('homePanel').hidden = !(KK.cfg() && iosTab);
+    connForm();
     $('connTx').textContent = !KK.cfg() ? 'まだつながっていません' : s.ng ? 'つながりません：' + s.error : s.connected ? (KK.me() === '彼女' ? 'つながっています（パートナー用）' : 'つながっています') : '確認中';
     $('queueTx').textContent = s.queue ? 'この端末に未送信の入力が ' + s.queue + ' 件あります。つながると自動で送ります。' : '';
   });
   $('keyEye').addEventListener('click', function () { var v = $('keyIn').type === 'password'; $('keyIn').type = v ? 'text' : 'password'; $('keyEye').setAttribute('aria-pressed', String(v)); $('keyEye').textContent = v ? '隠す' : '見る'; });
+  /* つなぐ欄：つながっている間は「つなぎ直す」だけにする。まだのときと合言葉が違うときは、QR コードとリンクのボタンを出す */
+  function connForm() {
+    var need = !KK.cfg() || $('connState').classList.contains('is-ng') && KK.error() === '合言葉が違います';
+    $('connEasy').hidden = !need && !connOpen; $('connMan').hidden = !connOpen;
+    $('connMore').textContent = connOpen ? '閉じる' : need ? 'URL と合言葉を手で入れる' : 'つなぎ直す';
+    $('connMore').setAttribute('aria-expanded', String(connOpen));
+  }
+  $('connMore').addEventListener('click', function () { connOpen = !connOpen; connForm(); });
+  function tell(t, ng) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: t, ng: ng } })); }
+  function join(url, key, who) {
+    return KK.connect(url, key, who).then(function () {
+      $('urlIn').value = url; $('keyIn').value = '';
+      if (KK.error()) { tell('つながりません：' + KK.error(), true); return; }
+      if ($('connState').classList.contains('is-ok')) { connOpen = false; connForm(); tell('つながりました'); }
+    });
+  }
+  /* QR コード・コピーしたリンクの中身でつなぐ。家計簿のリンクでなければ false */
+  function joinLink(text) {
+    var l = KK.readLink(text);
+    if (!l) return false;
+    KK.canSwitch(l.who, function () { join(l.url, l.key, l.who); });
+    return true;
+  }
   $('connBtn').addEventListener('click', function () {
-    var u = $('urlIn').value.trim(), k = $('keyIn').value.trim(), l = KK.readLink(u);
-    if (l) { KK.canSwitch(l.who, function () { KK.connect(l.url, l.key, l.who).then(function () { $('urlIn').value = l.url; $('keyIn').value = ''; }); }); return; }
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'URL は https://script.google.com/macros/s/…/exec の形です', ng: true } })); return; }
-    if (!k) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '合言葉を入れてください', ng: true } })); return; }
-    KK.connect(u, k).then(function () { $('keyIn').value = ''; });
+    var u = $('urlIn').value.trim(), k = $('keyIn').value.trim();
+    if (joinLink(u)) return;
+    if (!KK.isUrl(u)) { tell('URL は https://script.google.com/macros/s/…/exec の形です', true); return; }
+    if (!k) { tell('合言葉を入れてください', true); return; }
+    join(u, k);
   });
+  $('urlIn').addEventListener('paste', function (e) { if (joinLink(e.clipboardData ? e.clipboardData.getData('text') : '')) e.preventDefault(); });
+  $('pasteBtn').addEventListener('click', function () {
+    (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then(function (t) {
+      if (!joinLink(t)) tell('家計簿のリンクがありません', true);
+    }, function () {
+      connOpen = true; connForm(); $('urlIn').value = ''; $('urlIn').focus();
+      tell('URL の欄に貼ってください', true);
+    });
+  });
+
+  /* --- QR コードを読み取る：カメラの映像を jsQR（jsqr.js）で読む。カメラが使えないときは写真から読む。映像も写真も端末の外に出さない --- */
+  (function () {
+    var root = $('scan'), video = $('scanV'), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    var stream = null, timer = 0, turn = 0, back = null, lib = null, HELP = '枠の中に QR コード全体を入れてください。';
+    function reader() {
+      return lib || (lib = new Promise(function (ok, ng) {
+        var s = document.createElement('script');
+        s.src = 'jsqr.js'; s.onload = function () { ok(window.jsQR); }; s.onerror = function () { lib = null; s.remove(); ng(new Error('load')); };
+        document.head.appendChild(s);
+      }));
+    }
+    function say(t) { if ($('scanTx').textContent !== t) $('scanTx').textContent = t; }
+    function stop() { clearTimeout(timer); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; video.srcObject = null; }
+    function close() {
+      if (!root.classList.contains('is-open')) return;
+      turn++; stop(); root.classList.remove('is-open'); root.setAttribute('aria-hidden', 'true');
+      if (back) back.focus({ preventScroll: true });
+    }
+    function noCam(t) { stop(); $('scanBox').hidden = true; say(t); }
+    function hit(text) {
+      if (!KK.readLink(text)) return false;
+      var n = ++turn;
+      stopLoop(); root.classList.add('is-hit'); say('読み取りました');
+      setTimeout(function () { if (n !== turn) return; close(); joinLink(text); }, 450);
+      return true;
+    }
+    function stopLoop() { clearTimeout(timer); if (stream) video.pause(); }
+    function read(jsQR, src, w, h, invert) {
+      cv.width = w; cv.height = h; src(cx, w, h);
+      var r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: invert ? 'attemptBoth' : 'dontInvert' });
+      return r && r.data;
+    }
+    function open() {
+      var n = ++turn;
+      back = document.activeElement; root.classList.remove('is-hit'); root.classList.add('is-open'); root.setAttribute('aria-hidden', 'false');
+      $('scanBox').hidden = false; $('scanX').focus({ preventScroll: true }); say('カメラを準備しています');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { noCam('ここではカメラを使えません。QR コードの写真を選んでください。'); return; }
+      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } } }).then(function (st) {
+        if (n !== turn) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+        stream = st; video.srcObject = st; video.play().catch(function () {});
+        return reader().then(function (jsQR) {
+          if (n !== turn) return;
+          say(HELP);
+          (function loop() {
+            if (n !== turn) return;
+            var w = video.videoWidth, h = video.videoHeight, m = Math.min(w, h);
+            if (m && video.readyState >= 2) {
+              var z = Math.min(m, 800), t = read(jsQR, function (c) { c.drawImage(video, (w - m) / 2, (h - m) / 2, m, m, 0, 0, z, z); }, z, z);
+              if (t) { if (hit(t)) return; say('家計簿の QR コードではありません。設定の「ほかの端末」に出した QR コードを写してください。'); }
+            }
+            timer = setTimeout(loop, 120);
+          })();
+        });
+      }).catch(function (e) {
+        if (n !== turn) return;
+        noCam(e.message === 'load' ? '読み取りの準備ができませんでした。電波を確かめて、もう一度開いてください。' : e.name === 'NotAllowedError' ? 'カメラが許可されていません。端末の設定で許可するか、QR コードの写真を選んでください。' : 'カメラを使えません。QR コードの写真を選んでください。');
+      });
+    }
+    $('scanBtn').addEventListener('click', open);
+    $('scanX').addEventListener('click', close);
+    $('scanP').addEventListener('click', function () { $('scanF').click(); });
+    $('scanF').addEventListener('change', function () {
+      var f = $('scanF').files[0], n = turn; $('scanF').value = '';
+      if (!f) return;
+      var img = new Image(), u = URL.createObjectURL(f), miss = function () { URL.revokeObjectURL(u); if (n === turn) say('この写真からは読み取れませんでした。QR コードを大きく写した写真を選んでください。'); };
+      img.onerror = miss;
+      img.onload = function () {
+        reader().then(function (jsQR) {
+          var ok = [1600, 1000, 600].some(function (max) {
+            var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), t = read(jsQR, function (c, w, h) { c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w, h); c.drawImage(img, 0, 0, w, h); }, Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k), true);
+            return !!t && n === turn && hit(t);
+          });
+          if (ok) URL.revokeObjectURL(u); else miss();
+        }).catch(miss);
+      };
+      img.src = u;
+    });
+    root.addEventListener('click', function (e) { if (e.target === root) close(); });
+    root.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else window.KKtrap(root, e); });
+    document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') close(); });
+    window.addEventListener('pagehide', close);
+  })();
   $('linkBtn').addEventListener('click', function () {
     var l = KK.shareLink();
     if (!l) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '先につないでください', ng: true } })); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(function () {
-      document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'リンクをコピーしました。自分の端末で開いてください' } }));
+      document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'リンクをコピーしました' } }));
     }, function () { document.dispatchEvent(new CustomEvent('kk:confirm-delete', { detail: { plain: true, title: 'リンクをコピーできませんでした', text: '下のリンクを長押しでコピーして、自分の端末で開いてください。合言葉が入っているので、人に見せないでください。', link: l } })); });
   });
+  $('homeBtn').addEventListener('click', function () { $('linkBtn').click(); });
   function hideQr() { $('qrBox').hidden = true; $('qrImg').innerHTML = ''; }
   $('qrBtn').addEventListener('click', function () {
     var l = KK.shareLink();
@@ -2884,11 +3048,11 @@ var GNQr = (function () {
   setDate(date);
   document.dispatchEvent(new CustomEvent('kk:data', { detail: KK.view() }));
   KK.status();
-  /* 開いたら入力画面から始める。まだつないでいないときだけ設定を出す */
-  go(KK.cfg() ? 'add' : 'set');
+  /* 開いたら入力画面から始める。まだつないでいないときと、iPhone のブラウザでリンクからつないだとき（ホーム画面のアプリの案内を見せる）は設定を出す */
+  go(KK.cfg() && !(KK.viaLink() && iosTab) ? 'add' : 'set');
   if (KK.cfg()) KK.flush();
   /* 何も入れかけていないか */
-  function idle() { return !amount && !cat && !editing && !$('memoIn').value && !$('cardName').value && !document.querySelector('.u436.is-open,.u431.is-open'); }
+  function idle() { return !amount && !cat && !editing && !$('memoIn').value && !$('cardName').value && !document.querySelector('.u436.is-open,.u431.is-open,.scan.is-open'); }
   /* 閉じずに置いていたアプリに戻ったとき：日付が変わっていれば「今日」を合わせ直し、スマホで 10 分以上たっていれば入力画面から始める */
   var away = 0, day = KK.today(0);
   document.addEventListener('visibilitychange', function () {
