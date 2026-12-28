@@ -52,6 +52,8 @@
 
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
+html{accent-color:var(--acc);caret-color:var(--acc);scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+::selection{background:var(--acc-ring)}
 body{font-family:"Noto Sans JP",system-ui,sans-serif;font-size:14px;line-height:1.6;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -167,10 +169,12 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .tag.is-real{background:var(--acc-soft);color:var(--acc);font-weight:700}
 .sy-gap{margin:12px 0 0;padding:12px;border-radius:12px;background:var(--bg);font-size:12px;color:var(--ink-2)}
 .sy-gap b{color:var(--ink);font-variant-numeric:tabular-nums}
-.sy-d summary{display:flex;align-items:center;min-height:44px;margin-top:8px;border-radius:12px;color:var(--acc);font-weight:500;cursor:pointer;list-style:none}
-.sy-d summary::-webkit-details-marker{display:none}
-.sy-d summary::after{content:"";width:8px;height:8px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--soft)}
-.sy-d[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.sy-d button{display:flex;border:0;padding:0 8px 0 0;background:none;align-items:center;min-height:44px;margin-top:8px;border-radius:12px;color:var(--acc);font-weight:500}
+.sy-d button::after{content:"";width:8px;height:8px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--soft)}
+.sy-d button[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
+.sy-in{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .4s var(--soft),visibility 0s .4s}
+.sy-in>ul{min-height:0;margin:0;overflow:hidden}
+.sy-d button[aria-expanded="true"]+.sy-in{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .4s var(--soft),visibility 0s}
 
 /* 入力画面（自作：配置と標準の入力欄） */
 .add-wrap{max-width:560px;margin:0 auto}
@@ -185,12 +189,23 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .dt-in{display:none}
 .dt{display:flex;align-items:center;gap:8px;flex:1;min-width:max-content;width:auto;text-align:left;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dt svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dt.ks{width:100%;min-width:0}
+.dt.ks span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dt.ks i{flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--ink-3);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--soft)}
+.dt.ks[aria-expanded="true"] i{transform:translateY(2px) rotate(225deg)}
 .dt[aria-expanded="true"]{box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--acc-ring)}
+.inp::placeholder{color:var(--ink-3);opacity:1}
+.inp:-webkit-autofill{-webkit-text-fill-color:var(--ink);transition:background-color 99999s} /* 自動入力の黄色や青を出さない */
+.pw{position:relative}
+.pw .inp{padding-right:72px}
+.pw .inp::-ms-reveal{display:none}
+.pw button{position:absolute;right:4px;top:4px;height:40px;min-width:56px;border:0;border-radius:10px;background:none;color:var(--acc);font-weight:500}
 .btns{display:flex;gap:8px;margin-top:24px}
 .btn{flex:1;height:52px;border:0;border-radius:999px;font-size:16px;font-weight:700}
 .btn-main{background:var(--acc);color:var(--acc-ink);box-shadow:0 10px 24px -10px var(--acc-ring)}
 .btn-main:hover{background:var(--acc-h)}
 .btn-ghost{background:var(--surface-2);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
 .btn-ng{flex:0 0 auto;padding:0 24px;background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 50%,transparent);color:var(--red)}
 .edit-bar{display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:4px 4px 4px 16px;border-radius:12px;background:var(--acc-soft);color:var(--acc);font-size:14px;font-weight:500}
 .edit-bar button{margin-left:auto;height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--surface);color:var(--ink);font-weight:500}
@@ -286,6 +301,8 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 .u417.is-rail .u417-bd{right:auto;left:24px;top:4px;min-width:16px;height:16px;line-height:16px}
 @keyframes u417-pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 .u417-it:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+.u417.is-rail .u417-it::after{content:attr(data-tip);content:attr(data-tip)/"";position:absolute;left:calc(100% + 12px);top:6px;height:32px;padding:0 12px;border-radius:10px;background:var(--ux-ink);color:var(--ux-surface);font-size:12px;font-weight:500;line-height:32px;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-6px);transition:opacity .15s,transform .3s var(--ux-spring)}
+.u417.is-rail .u417-it:is(:hover,:focus-visible)::after{opacity:1;transform:none}
 .u417-tg{position:absolute;right:-22px;top:16px;z-index:2;display:grid;place-items:center;width:44px;height:44px;border:0;padding:0;background:none;color:var(--ux-ink-2)}
 .u417-tg span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line-2);transition:transform .5s cubic-bezier(.3,1.6,.5,1),color .2s}
 .u417-tg:hover span{color:var(--ux-ink);transform:scale(1.12)}
@@ -321,7 +338,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
     act.removeAttribute('aria-current'); act = a; a.setAttribute('aria-current', 'page'); slide();
   }
   its.forEach(function (a, i) {
-    a.title = a.querySelector('.u417-lb').textContent;
+    a.dataset.tip = a.querySelector('.u417-lb').textContent;
     a.addEventListener('click', function () { document.dispatchEvent(new CustomEvent('kk:go', { detail: a.dataset.v })); });
     a.addEventListener('keydown', function (e) {
       var to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : null;
@@ -372,7 +389,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
         <p class="sy-t"><b id="syTotal">—</b>円<span id="syAll"></span></p>
         <ul class="sy" id="syPots"></ul>
         <p class="sy-gap" id="syGap" hidden></p>
-        <details class="sy-d" id="syD"><summary>今月の内訳を見る</summary><ul class="sy" id="syParts"></ul></details>
+        <div class="sy-d" id="syD"><button class="press" type="button" aria-expanded="false" aria-controls="syIn">今月の内訳を見る</button><div class="sy-in" id="syIn"><ul class="sy" id="syParts"></ul></div></div>
       </div>
       <div class="panel" id="p-month"></div>
       <div class="panel only-all" id="p-all"><h2>ふたりの一覧</h2><table class="tbl tbl-all"><thead><tr id="allHead"></tr></thead><tbody id="allBody"></tbody></table><p class="hint">貯金の推計は、最後に入れた残高に、その後の収入と支出を足し引きした目安です。</p></div>
@@ -389,7 +406,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
       <div id="slot-type"></div>
       <div id="slot-amount"></div>
       <div class="fld" id="f-cat"><span class="lb">分類</span><div id="slot-cat"></div></div>
-      <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" list="cardList" autocomplete="off" placeholder="例：楽天カード"><datalist id="cardList"></datalist></div>
+      <div class="fld" id="f-card" hidden><label for="cardName">カード名</label><input class="inp" id="cardName" autocomplete="off" placeholder="例：楽天カード"><div class="row" id="cardRow" role="group" aria-label="前に使ったカード" style="margin-top:8px" hidden></div></div>
       <div class="fld" id="f-nisa" hidden><span class="lb" id="nisaLb"></span><div class="row" id="nisaRow" role="group" aria-labelledby="nisaLb"></div></div>
       <div class="fld" id="f-pot" hidden><span class="lb">どの残高</span><div class="row" id="potRow"></div></div>
       <div class="fld" id="f-kind" hidden><span class="lb">種類</span><div class="row" id="kindRow"></div><p class="hint" id="bonusHint" hidden></p></div>
@@ -459,7 +476,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
         <p>Apps Script のウェブアプリの URL と、setup で出た合言葉を入れます。この端末にだけ保存されます。</p>
         <div class="state" id="connState"><i aria-hidden="true"></i><span id="connTx">まだつながっていません</span></div>
         <div class="fld"><label for="urlIn">ウェブアプリの URL（コピーしたリンクでも可）</label><input class="inp" id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></div>
-        <div class="fld"><label for="keyIn">合言葉</label><input class="inp" id="keyIn" type="password" autocomplete="off"></div>
+        <div class="fld"><label for="keyIn">合言葉</label><div class="pw"><input class="inp" id="keyIn" type="password" autocomplete="off"><button class="press" type="button" id="keyEye" aria-pressed="false" aria-controls="keyIn">見る</button></div></div>
         <div class="btns"><button class="btn btn-main press" type="button" id="connBtn">つなぐ</button></div>
         <p class="code" id="queueTx"></p>
       </div>
@@ -660,17 +677,20 @@ window.KK = (function () {
   function makeLink(url, key, who) { return location.origin + location.pathname + '#c=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(who === '彼女' ? { u: url, k: key, p: 1 } : { u: url, k: key }))))); }
   function shareLink() { return cfg ? makeLink(cfg.url, cfg.key, me()) : ''; }
   /* 別の人の家計簿に切り替わるときは確かめる。未送信の入力は、別の人の分として送らないように消す */
-  function canSwitch(who) {
-    if (!cfg || who === me()) return true;
-    if (!confirm('この端末は、いま別の人の家計簿につながっています。切り替えますか？' + (queue.length ? '\n未送信の入力 ' + queue.length + ' 件は消えます。' : ''))) return false;
-    queue = []; save(LS.queue, queue);
-    return true;
+  function canSwitch(who, go) {
+    if (!cfg || who === me()) { go(); return; }
+    emit('kk:confirm-delete', { plain: true, title: '別の人の家計簿に切り替えますか？', ok: '切り替える',
+      text: 'この端末は、いま別の人の家計簿につながっています。' + (queue.length ? '未送信の入力 ' + queue.length + ' 件は消えます。' : ''),
+      onOk: function () { queue = []; save(LS.queue, queue); go(); } });
   }
   (function () {
     var v = readLink(location.hash);
     if (/^#c=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-    if (v && canSwitch(v.who)) { if (!cfg || cfg.key !== v.key) dropData(); cfg = v; save(LS.cfg, cfg); }
     mark();
+    if (!v) return;
+    if (!cfg || v.who === me()) { if (!cfg || cfg.key !== v.key) dropData(); cfg = v; save(LS.cfg, cfg); mark(); }
+    /* 確認の画面は、ページの部品がそろってから出す */
+    else document.addEventListener('DOMContentLoaded', function () { canSwitch(v.who, function () { connect(v.url, v.key, v.who); }); });
   })();
   /* パートナー用の合言葉を受け取って、つなぐためのリンクを作る。合言葉はこの端末に残さない */
   function partnerLink() {
@@ -1434,6 +1454,8 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
 .u436-bs button:active:not([aria-disabled="true"]){--k:.94;transition:transform .1s var(--ux-ease)}
 .u436-no{background:transparent;box-shadow:inset 0 0 0 1px var(--ux-line-2);color:var(--ux-ink)}
 .u436-ok{background:var(--ux-danger);color:#fff}
+.u436.is-plain .u436-ok{background:var(--ux-accent);color:var(--ux-accent-ink)}
+.u436-d .u436-in{margin:-8px 0 24px}
 .u436-bs button[aria-disabled="true"]{cursor:default}
 .u436 .u436-no:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
 .u436 .u436-ok:focus-visible{outline:2px solid #FF8A93;outline-offset:2px}
@@ -1444,6 +1466,7 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
     <div class="u436-ic" aria-hidden="true"></div>
     <h3>この入力を削除しますか？</h3>
     <p class="u436-msg"></p>
+    <input class="inp u436-in" readonly aria-label="リンク" hidden>
     <div class="u436-bs"><button type="button" class="u436-no">やめる</button><button type="button" class="u436-ok">削除</button></div>
   </div>
   <p class="u436-live" role="status"></p>
@@ -1457,6 +1480,7 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   var uid = 'u436' + Math.random().toString(36).slice(2, 7);
   d.querySelector('h3').id = uid + 't'; msg.id = uid + 'p';
   d.setAttribute('aria-labelledby', uid + 't'); d.setAttribute('aria-describedby', uid + 'p');
+  var h3 = d.querySelector('h3'), link = q('.u436-in'), plain = false;
   ic.innerHTML = '<svg viewBox="0 0 32 32"><defs><clipPath id="' + uid + 'c"><rect x="-10" y="-30" width="52" height="40.5"/></clipPath></defs>' +
     '<g clip-path="url(#' + uid + 'c)"><g class="doc"><path d="M12.5 -1.5h5l3 3v8h-8z"/><path d="M14.5 3.5h3.5M14.5 6h3.5" stroke-width="1.2"/></g></g>' +
     '<g class="lid"><path d="M5.5 9.5h21"/><path d="M12.5 9V7a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 19.5 7v2"/></g>' +
@@ -1465,29 +1489,35 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function lock(v) { [ok, no].forEach(function (b) { if (v) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }); }
   function open(o) {
-    onOk = o.onOk; back = document.activeElement; msg.textContent = o.text; d.querySelector('h3').textContent = o.title || 'この入力を削除しますか？';
+    onOk = o.onOk; back = document.activeElement; msg.textContent = o.text; h3.textContent = o.title || 'この入力を削除しますか？';
+    /* plain：削除ではない確認。link：コピーできないときに見せるリンク（ボタンは「閉じる」だけ） */
+    plain = !!o.plain; root.classList.toggle('is-plain', plain); ic.hidden = plain;
+    link.hidden = !o.link; link.value = o.link || ''; ok.hidden = !!o.link;
+    ok.textContent = o.ok || '削除'; no.textContent = o.link ? '閉じる' : 'やめる';
     root.classList.remove('is-gone', 'is-del'); root.classList.add('is-pre', 'is-open'); root.setAttribute('aria-hidden', 'false');
     void d.offsetWidth; root.classList.remove('is-pre'); busy = false; lock(false);
-    no.focus({ preventScroll: true });
+    if (o.link) { link.focus({ preventScroll: true }); link.select(); } else no.focus({ preventScroll: true });
   }
   function close() {
     root.classList.add('is-gone');
-    later(function () { root.classList.remove('is-open', 'is-gone', 'is-del'); root.setAttribute('aria-hidden', 'true'); busy = false; lock(false); if (back && back.focus) back.focus({ preventScroll: true }); }, rm ? 200 : 360);
+    later(function () { link.value = ''; root.classList.remove('is-open', 'is-gone', 'is-del'); root.setAttribute('aria-hidden', 'true'); busy = false; lock(false); if (back && back.focus) back.focus({ preventScroll: true }); }, rm ? 200 : 360);
   }
   function cancel() { if (busy) return; busy = true; lock(true); close(); }
   no.addEventListener('click', cancel);
   root.addEventListener('click', function (e) { if (e.target === root) cancel(); });
   ok.addEventListener('click', function () {
     if (busy) return;
-    busy = true; lock(true); root.classList.add('is-del');
+    busy = true; lock(true);
+    if (plain) { if (onOk) onOk(); close(); return; }
+    root.classList.add('is-del');
     later(function () { live.textContent = '削除しました'; if (onOk) onOk(); close(); }, rm ? 200 : 1350);
   });
   root.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); cancel(); return; }
     if (e.key === 'Tab' && d.contains(document.activeElement)) {
-      var a = document.activeElement;
-      if (e.shiftKey && a === no) { e.preventDefault(); ok.focus({ preventScroll: true }); }
-      else if (!e.shiftKey && a === ok) { e.preventDefault(); no.focus({ preventScroll: true }); }
+      var a = [link, no, ok].filter(function (x) { return !x.hidden; }), i = a.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); a[a.length - 1].focus({ preventScroll: true }); }
+      else if (!e.shiftKey && i === a.length - 1) { e.preventDefault(); a[0].focus({ preventScroll: true }); }
     }
   });
   document.addEventListener('kk:confirm-delete', function (e) { open(e.detail); });
@@ -1557,6 +1587,27 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
   </div>
 </div>
 <script>
+/* 下から出る画面で共通に使う動き。KKswipe：左右になぞると fn(1／-1)、なぞった直後の押したことにはしない（mark）。KKtrap：Tab を画面の中で回す */
+window.KKswipe = function (card, fn, mark) {
+  var sx = 0, sy = 0, down = false;
+  card.addEventListener('pointerdown', function (e) { down = e.isPrimary; mark(false); sx = e.clientX; sy = e.clientY; });
+  window.addEventListener('pointerup', function (e) {
+    if (!down || !e.isPrimary) return;
+    down = false;
+    var dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    mark(true); setTimeout(function () { mark(false); }, 50);
+    fn(dx < 0 ? 1 : -1);
+  });
+  window.addEventListener('pointercancel', function () { down = false; });
+};
+window.KKtrap = function (root, e) {
+  if (e.key !== 'Tab') return false;
+  var a = [].filter.call(root.querySelectorAll('button:not(:disabled)'), function (b) { return b.tabIndex === 0 && b.offsetParent; }), i = a.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); a[a.length - 1].focus(); }
+  else if (!e.shiftKey && i === a.length - 1) { e.preventDefault(); a[0].focus(); }
+  return true;
+};
 window.KKdate = (function () {
   var root = document.currentScript.previousElementSibling;
   var q = function (s) { return root.querySelector(s); };
@@ -1659,26 +1710,12 @@ window.KKdate = (function () {
   });
 
   /* 左右になぞると前後の月（月の一覧では前後の年）へ */
-  var sx = 0, sy = 0, down = false, swiped = false;
-  card.addEventListener('pointerdown', function (e) { down = e.isPrimary; swiped = false; sx = e.clientX; sy = e.clientY; });
-  window.addEventListener('pointerup', function (e) {
-    if (!down || !e.isPrimary) return;
-    down = false;
-    var dx = e.clientX - sx, dy = e.clientY - sy;
-    if (closing || Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swiped = true; setTimeout(function () { swiped = false; }, 50);
-    shift(dx < 0 ? 1 : -1);
-  });
-  window.addEventListener('pointercancel', function () { down = false; });
+  var swiped = false;
+  KKswipe(card, function (n) { if (!closing) shift(n); }, function (v) { swiped = v; });
 
   root.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (byMonth) { byMonth = false; render(0); ym.focus(); } else close(); return; }
-    if (e.key === 'Tab') {
-      var a = [].filter.call(root.querySelectorAll('button:not(:disabled)'), function (b) { return b.tabIndex === 0 && b.offsetParent; }), i = a.indexOf(document.activeElement);
-      if (e.shiftKey && i <= 0) { e.preventDefault(); a[a.length - 1].focus(); }
-      else if (!e.shiftKey && i === a.length - 1) { e.preventDefault(); a[0].focus(); }
-      return;
-    }
+    if (KKtrap(root, e)) return;
     var b = e.target.closest('.u431-d'); if (!b) return;
     var y = view.getFullYear(), m = view.getMonth(), n = +b.dataset.d, mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key], nd;
     if (mv) nd = new Date(y, m, n + mv);
@@ -1704,6 +1741,142 @@ window.KKdate = (function () {
     Object.defineProperty(el, 'value', { configurable: true, get: function () { return P.get.call(el); }, set: function (v) { P.set.call(el, v); paint(); } });
     el.classList.add('dt-in'); el.after(b); paint();
     b.addEventListener('click', function () { open(el, b); });
+    return b;
+  };
+})();
+</script>
+
+<!-- 選ぶ画面（自作：ブラウザ標準の選択欄 select の代わり。合う部品がないため、上の #431 の面・月の一覧・動きをそのまま使う）
+     「2027/02 から」のように月で始まる選択肢は、年ごとに 12 か月を並べて出す。それ以外（ずっと、はじめから など）は上に 1 行ずつ出す。
+     元の select は隠して値の入れ物として残し、選ぶと change を出す。使う側は KKselect(select) を 1 回呼ぶ。 -->
+<style>
+.ksel .u431-c{display:flex;flex-direction:column;max-height:min(640px,100%)}
+.ksel h3{flex:none;padding:8px 12px 12px;font-size:16px}
+.ksel-b{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.ksel-o{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin-bottom:8px;padding:8px 16px;border:0;border-radius:12px;background:var(--ux-page);font-size:16px;font-weight:500;text-align:left}
+.ksel-o::after{content:"";flex:none;width:7px;height:13px;margin-right:4px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg) scale(0);transition:transform .4s var(--ux-spring)}
+.ksel-o[aria-pressed="true"]{background:var(--ux-accent);color:var(--ux-accent-ink);font-weight:700}
+.ksel-o[aria-pressed="true"]::after{transform:translateY(-2px) rotate(45deg)}
+.ksel .u431-hd b{margin-right:auto;padding-left:12px;font-size:20px;font-variant-numeric:tabular-nums}
+.ksel .u431-ms{height:auto;padding:8px 0;gap:8px}
+.ksel .u431-m{height:52px}
+.ksel .u431-ms.is-l{animation:u431-l .42s cubic-bezier(.25,1,.4,1)}
+.ksel .u431-ms.is-r{animation:u431-r .42s cubic-bezier(.25,1,.4,1)}
+.ksel :focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+.ksel [aria-pressed="true"]:focus-visible{outline-color:var(--ux-accent-ink);outline-offset:-5px}
+</style>
+<div class="ux u431 ksel">
+  <div class="u431-c" role="dialog" aria-modal="true" aria-labelledby="kselT" tabindex="-1">
+    <h3 id="kselT"></h3>
+    <div class="ksel-b">
+      <div class="ksel-os" role="group" aria-labelledby="kselT"></div>
+      <div class="ksel-y">
+        <div class="u431-hd"><b aria-live="polite"></b><button type="button" class="u431-nav press" aria-label="前の年"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" class="u431-nav press" aria-label="次の年"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
+        <div class="u431-ms" role="group" aria-label="月"></div>
+      </div>
+    </div>
+    <div class="u431-ft"><button type="button" class="ksel-no press">閉じる</button></div>
+  </div>
+</div>
+<script>
+window.KKselect = (function () {
+  var root = document.currentScript.previousElementSibling;
+  var q = function (s) { return root.querySelector(s); };
+  var card = q('.u431-c'), body = q('.ksel-b'), os = q('.ksel-os'), yb = q('.ksel-y'), yt = q('.u431-hd b'), navs = root.querySelectorAll('.u431-nav'), ms = q('.u431-ms');
+  var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var input = null, btn = null, opts = [], years = [], year = 0, closing = 0;
+
+  function jp(t) { return t.replace(/(\d{4})\/(\d{2})/g, function (_, y, m) { return y + '年' + +m + '月'; }); }
+  /* 選択肢を読む。m は月（2027/02）、row は上に 1 行で出すもの */
+  function read(el) {
+    return [].map.call(el.options, function (o) {
+      var t = /^\d{4}\/\d{2}/.exec(o.text), v = /^\d{4}\/\d{2}$/.exec(o.value);
+      return { v: o.value, text: o.text, m: t ? t[0] : v ? v[0] : '', row: !t };
+    });
+  }
+  function render(dir) {
+    var cur = input.value, has = {};
+    os.innerHTML = '';
+    opts.forEach(function (o, i) {
+      if (o.m) has[o.m] = i;
+      if (!o.row) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ksel-o press'; b.dataset.i = i; b.textContent = jp(o.text);
+      b.setAttribute('aria-pressed', String(o.v === cur));
+      os.appendChild(b);
+    });
+    yb.hidden = !years.length;
+    if (years.length) {
+      yt.textContent = year + '年';
+      navs[0].disabled = year <= years[0]; navs[1].disabled = year >= years[years.length - 1];
+      var html = '';
+      for (var n = 1; n <= 12; n++) {
+        var i = has[year + '/' + ('0' + n).slice(-2)];
+        html += '<button type="button" class="u431-m press"' + (i == null ? ' disabled' : ' data-i="' + i + '" aria-pressed="' + (opts[i].v === cur) + '"') + ' aria-label="' + year + '年' + n + '月">' + n + '月</button>';
+      }
+      ms.innerHTML = html;
+      ms.classList.remove('is-l', 'is-r');
+      if (dir && !rm) { void ms.offsetWidth; ms.classList.add(dir > 0 ? 'is-l' : 'is-r'); }
+    }
+  }
+  function shift(n) { if (years.indexOf(year + n) < 0) return; year += n; render(n); }
+  function open(el, b, title) {
+    if (closing) finish();
+    input = el; btn = b; opts = read(el); years = [];
+    opts.forEach(function (o) { var y = +o.m.slice(0, 4); if (y && years.indexOf(y) < 0) years.push(y); });
+    years.sort();
+    var cur = opts.filter(function (o) { return o.v === el.value; })[0];
+    year = cur && cur.m ? +cur.m.slice(0, 4) : years[0];
+    q('h3').textContent = title;
+    btn.setAttribute('aria-expanded', 'true');
+    root.classList.add('is-open'); document.documentElement.style.overflow = 'hidden';
+    render(0); body.scrollTop = 0;
+    (root.querySelector('[aria-pressed="true"]') || card).focus({ preventScroll: true });
+  }
+  function finish() { clearTimeout(closing); closing = 0; close(); }
+  function close() {
+    if (!root.classList.contains('is-open')) return;
+    root.classList.remove('is-open'); document.documentElement.style.overflow = '';
+    btn.setAttribute('aria-expanded', 'false'); btn.focus({ preventScroll: true });
+  }
+  root.addEventListener('click', function (e) {
+    if (e.target === root) { close(); return; }
+    var b = e.target.closest('[data-i]'); if (!b || closing || swiped) return;
+    var v = opts[+b.dataset.i].v, changed = v !== input.value;
+    root.querySelectorAll('[data-i]').forEach(function (x) { x.setAttribute('aria-pressed', String(opts[+x.dataset.i].v === v)); });
+    input.value = v;
+    if (changed) input.dispatchEvent(new Event('change', { bubbles: true }));
+    closing = setTimeout(finish, rm ? 0 : 260);
+  });
+  navs[0].addEventListener('click', function () { shift(-1); });
+  navs[1].addEventListener('click', function () { shift(1); });
+  q('.ksel-no').addEventListener('click', close);
+  var swiped = false;
+  KKswipe(card, function (n) { if (!closing) shift(n); }, function (v) { swiped = v; });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (KKtrap(root, e)) return;
+    var b = e.target.closest('[data-i]'), d = { ArrowDown: 3, ArrowUp: -3, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!b || !d) return;
+    e.preventDefault();
+    var a = [].slice.call(root.querySelectorAll('[data-i]')), i = a.indexOf(b), rows = os.children.length;
+    /* 1 行ずつの並びでは上下で 1 つ、月の並びでは 3 つ動く */
+    if (Math.abs(d) === 3 && (i < rows && d > 0 || i <= rows + 2 && d < 0)) d = i < rows ? d / 3 : rows - 1 - i;
+    if (a[i + d]) a[i + d].focus();
+  });
+
+  /* 選択欄を、押すとこの画面が開くボタンに替える。値や選択肢を書き換えたときも表示がついてくる */
+  return function (el) {
+    var b = document.createElement('button'), lb = document.querySelector('label[for="' + el.id + '"]'), P = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    b.type = 'button'; b.className = 'inp dt ks press'; b.id = el.id + 'Bt';
+    b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<span></span><i aria-hidden="true"></i>';
+    if (lb) { lb.id = lb.id || el.id + 'Lb'; lb.removeAttribute('for'); b.setAttribute('aria-labelledby', lb.id + ' ' + b.id); }
+    function paint() { var o = el.options[el.selectedIndex]; b.firstChild.textContent = o ? jp(o.text) : '選ぶ'; }
+    Object.defineProperty(el, 'value', { configurable: true, get: function () { return P.get.call(el); }, set: function (v) { P.set.call(el, v); paint(); } });
+    new MutationObserver(paint).observe(el, { childList: true });
+    el.classList.add('dt-in'); el.after(b); paint();
+    b.addEventListener('click', function () { open(el, b, lb ? lb.textContent : '選ぶ'); });
     return b;
   };
 })();
@@ -1978,6 +2151,7 @@ var GNQr = (function () {
   }
   document.querySelectorAll('[data-day]').forEach(function (b) { b.addEventListener('click', function () { setDate(KK.today(+b.dataset.day)); }); });
   KKdate($('dateIn'));
+  ['fxWhen', 'fxStart', 'fxEnd', 'plFrom', 'plTo'].forEach(function (id) { KKselect($(id)); });
   $('dateIn').addEventListener('change', function () { if ($('dateIn').value) setDate($('dateIn').value); });
   function applyType(t) {
     type = t;
@@ -1993,6 +2167,10 @@ var GNQr = (function () {
   document.addEventListener('kk:cat', function (e) { cat = e.detail; });
 
   /* 保存ボタンに、だれの分として入るかを出す（名前がまだ読めないときは「保存」だけ） */
+  /* 前に使ったカード：押すと名前が入る。入っている名前と同じものに印を付ける */
+  function cardMark() { [].forEach.call($('cardRow').children, function (b) { b.setAttribute('aria-pressed', String(b.textContent === $('cardName').value.trim())); }); }
+  $('cardRow').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { $('cardName').value = b.textContent; cardMark(); } });
+  $('cardName').addEventListener('input', cardMark);
   function saveTx() {
     var d = KK.view(), named = d && d.names && d.names[KK.side(KK.me())], who = payer();
     $('saveBtn').textContent = named && !(editing && !KK.proxy()) ? KK.name(who) + 'の分として' + (editing ? '直す' : '保存') : editing ? '直して保存' : '保存';
@@ -2014,7 +2192,7 @@ var GNQr = (function () {
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: type, lock: false } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
     document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: '' }));
-    $('memoIn').value = ''; $('cardName').value = '';
+    $('memoIn').value = ''; $('cardName').value = ''; cardMark();
     setDate(KK.today(0));
   }
   function openEdit(it) {
@@ -2026,7 +2204,7 @@ var GNQr = (function () {
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: it.amount }));
     if (it.sheet === 'expense') { document.dispatchEvent(new CustomEvent('kk:set-cat', { detail: it.cat })); method = it.method || METHODS[0]; chipRow($('methodRow'), METHODS, method, function (v) { method = v; }); }
     if (it.sheet === 'income') { kind = it.kind || KINDS[0]; chipRow($('kindRow'), KINDS, kind, function (v) { kind = v; bonusHint(); }); }
-    $('cardName').value = it.card || '';
+    $('cardName').value = it.card || ''; cardMark();
     $('memoIn').value = it.memo || '';
     setDate(it.date || KK.today(0));
     $('editBar').hidden = false; $('delBtn').hidden = false; saveTx();
@@ -2135,7 +2313,8 @@ var GNQr = (function () {
     }).join('');
     [].forEach.call(list.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { openEdit(rec[+b.dataset.i]); }); });
     var cards = {}; rec.forEach(function (it) { if (it.card) cards[it.card] = 1; });
-    $('cardList').innerHTML = Object.keys(cards).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    $('cardRow').innerHTML = Object.keys(cards).map(function (c) { return '<button class="ch press" type="button">' + esc(c) + '</button>'; }).join('');
+    $('cardRow').hidden = !$('cardRow').innerHTML; cardMark();
     all(d);
     outlook(d);
     months(d);
@@ -2230,6 +2409,8 @@ var GNQr = (function () {
   document.addEventListener('kk:view', whoSw);
   window.addEventListener('resize', whoSw);
 
+  $('syD').firstChild.addEventListener('click', function () { var b = $('syD').firstChild, v = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(v)); b.textContent = v ? '今月の内訳を閉じる' : '今月の内訳を見る'; });
+
   /* --- 上の同期ボタンと設定 --- */
   $('syncBtn').addEventListener('click', function () { if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' })); });
   document.addEventListener('kk:status', function (e) {
@@ -2241,9 +2422,10 @@ var GNQr = (function () {
     $('connTx').textContent = !KK.cfg() ? 'まだつながっていません' : s.ng ? 'つながりません：' + s.error : s.connected ? (KK.me() === '彼女' ? 'つながっています（パートナー用）' : 'つながっています') : '確認中';
     $('queueTx').textContent = s.queue ? 'この端末に未送信の入力が ' + s.queue + ' 件あります。つながると自動で送ります。' : '';
   });
+  $('keyEye').addEventListener('click', function () { var v = $('keyIn').type === 'password'; $('keyIn').type = v ? 'text' : 'password'; $('keyEye').setAttribute('aria-pressed', String(v)); $('keyEye').textContent = v ? '隠す' : '見る'; });
   $('connBtn').addEventListener('click', function () {
     var u = $('urlIn').value.trim(), k = $('keyIn').value.trim(), l = KK.readLink(u);
-    if (l) { if (KK.canSwitch(l.who)) KK.connect(l.url, l.key, l.who).then(function () { $('urlIn').value = l.url; $('keyIn').value = ''; }); return; }
+    if (l) { KK.canSwitch(l.who, function () { KK.connect(l.url, l.key, l.who).then(function () { $('urlIn').value = l.url; $('keyIn').value = ''; }); }); return; }
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'URL は https://script.google.com/macros/s/…/exec の形です', ng: true } })); return; }
     if (!k) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '合言葉を入れてください', ng: true } })); return; }
     KK.connect(u, k).then(function () { $('keyIn').value = ''; });
@@ -2253,7 +2435,7 @@ var GNQr = (function () {
     if (!l) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '先につないでください', ng: true } })); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(function () {
       document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: 'リンクをコピーしました。自分の端末で開いてください' } }));
-    }, function () { prompt('このリンクを自分の端末で開いてください', l); });
+    }, function () { document.dispatchEvent(new CustomEvent('kk:confirm-delete', { detail: { plain: true, title: 'リンクをコピーできませんでした', text: '下のリンクを長押しでコピーして、自分の端末で開いてください。合言葉が入っているので、人に見せないでください。', link: l } })); });
   });
   function hideQr() { $('qrBox').hidden = true; $('qrImg').innerHTML = ''; }
   $('qrBtn').addEventListener('click', function () {
@@ -2485,7 +2667,16 @@ var GNQr = (function () {
   document.dispatchEvent(new CustomEvent('kk:data', { detail: KK.view() }));
   KK.status();
   if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' }));
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  /* 新しい版が出たら、アプリを開き直したときに読み込み直す。入力や設定の途中では待ち、ホームか月ごとに移ったときにする */
+  if ('serviceWorker' in navigator && /^(https:|http:\/\/localhost)/.test(location.href)) {
+    var sw = navigator.serviceWorker, stale = false, had = !!sw.controller;
+    var renew = function () { if (stale && (curView === 'home' || curView === 'months') && !amount && !document.querySelector('.u436.is-open')) { stale = false; location.reload(); } };
+    sw.addEventListener('controllerchange', function () { if (had) { stale = true; renew(); } had = true; });
+    document.addEventListener('kk:view', function () { setTimeout(renew, 600); });
+    sw.register('sw.js').then(function (r) {
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') r.update().catch(function () {}); });
+    }).catch(function () {});
+  }
 })();
 </script>
 </body>

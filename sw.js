@@ -1,10 +1,10 @@
 /* 家計簿：オフラインでも開けるようにするための仕組み（Service Worker）
    ・画面のファイルは「まずネット、だめなら保存してある版」で出す。更新はすぐ反映される
    ・スプレッドシートとの通信（script.google.com）には手を出さない */
-var CACHE = 'kakeibo-v13';
+var CACHE = 'kakeibo-v14';
 var FILES = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -14,7 +14,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  e.respondWith(fetch(req).then(function (res) {
+  /* 画面は、ブラウザに残った古い版を使わずに毎回確かめる */
+  e.respondWith(fetch(req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache' }) : req).then(function (res) {
     if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
     return res;
   }).catch(function () {
