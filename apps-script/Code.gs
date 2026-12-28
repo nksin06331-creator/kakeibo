@@ -10,7 +10,8 @@
  *   「投資の評価額」シートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
  * ・「固定費」シートは、アプリの設定から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
  *   自動計算の H・I 列には書きません。行を見分けるための ID を J 列に付けます
- * ・ほかのシミュレーションのシート（本人・彼女・前提など）は読むだけで、書き換えません
+ * ・「本人」「彼女」シートは、アプリの設定から見込みを変えたときに、給料・賞与・生活費などの行の、選んだ月のセルだけを書き換えます
+ * ・ほかのシミュレーションのシート（前提・まとめなど）は読むだけで、書き換えません
  * ・入力の行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
  *   どちらの携帯からも、ふたりのどちらの分でも入れたり直したりできます。「払う人」が届かなければ、合言葉の持ち主の分にします。
@@ -18,7 +19,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 9;
+var VERSION = 10;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -115,6 +116,7 @@ function sync_(ops, who) {
 
 function apply_(op, who) {
   if (op.sheet === 'fixed') return applyFixed_(op.item || {}, who);
+  if (op.sheet === 'plan') return applyPlan_(op.item || {}, who);
   var def = SHEETS[op.sheet];
   if (!def) throw new Error('sheet');
   var id = String(op.id || (op.item && op.item.id) || '');
@@ -224,6 +226,64 @@ function fixedItem_(p, labels) {
   return o;
 }
 
+/* ===== 見込み：給料・賞与・生活費などを、選んだ月だけ書き換える =====
+   ・「本人」「彼女」シートの月のセルに、数式の代わりに金額を入れる。ほかの月や、合計の数式には触らない
+   ・元の数式は、最初に書き換えるときにスクリプトのプロパティに控え、v が null の月はその数式に戻す
+   ・賞与は振込額でやり取りする。シートの行は労金預金・財形も足した額なので、ここで足し引きする */
+var PLAN = {
+  salary: { rows: { '本人': '給与の手取り', '彼女': '給与の手取り（産休・育休中は給付金）' }, sign: 1 },
+  bonus: { rows: { '本人': '賞与（7月・12月、貯金に増える額）', '彼女': '賞与（7月・12月）' }, sign: 1 },
+  living: { rows: { '本人': 'クレカ・生活費（固定費以外）', '彼女': 'クレカ・生活費（固定費以外）' }, sign: -1 },
+  cash: { rows: { '本人': 'その他の支出', '彼女': 'その他の支出' }, sign: -1 },
+  once: { rows: { '本人': '臨時の娯楽・出費（金額を入力）', '彼女': '臨時の娯楽・出費（金額を入力）' }, sign: 1 }
+};
+
+/* 見込みの行の場所。月の見出しは「項目」の行にある */
+function planRow_(ss, who, item) {
+  var sh = ss.getSheetByName(who), names = sh.getRange(1, 1, 40, 1).getValues().map(function (r) { return String(r[0]); });
+  var row = names.indexOf(PLAN[item].rows[who]) + 1, head = names.indexOf('項目') + 1;
+  if (!row || !head) throw new Error('「' + who + '」に「' + PLAN[item].rows[who] + '」がありません');
+  return { sh: sh, row: row, months: sh.getRange(head, 2, 1, sh.getLastColumn() - 1).getValues()[0].map(String) };
+}
+
+/* 月ごとの見込み。f は、シートの数式で計算している月（false は金額を直接入れた月） */
+function plan_(ss) {
+  var pre = pre_(ss), out = [];
+  [ME, PARTNER].forEach(function (who) {
+    Object.keys(PLAN).forEach(function (item) {
+      var at = planRow_(ss, who, item), rng = at.sh.getRange(at.row, 2, 1, at.months.length), v = rng.getValues()[0], f = rng.getFormulas()[0], kept = item === 'bonus' ? kept_(pre, who) : 0;
+      out.push({ who: who, item: item, cells: at.months.map(function (m, i) { var n = PLAN[item].sign * (num_(v[i]) || 0); return { m: m, v: Math.round(n - Math.min(kept, n)), f: f[i] !== '' }; }).filter(function (c) { return /^\d{4}\/\d{2}$/.test(c.m); }) });
+    });
+  });
+  return out;
+}
+
+function applyPlan_(req, who) {
+  if (who !== ME) throw new Error('見込みは本人の端末から変えてください');
+  var item = String(req.item), p = String(req.who);
+  if (!Object.prototype.hasOwnProperty.call(PLAN, item) || (p !== ME && p !== PARTNER)) throw new Error('見込みの項目');
+  var ss = SpreadsheetApp.getActive(), at = planRow_(ss, p, item), kept = item === 'bonus' ? kept_(pre_(ss), p) : 0;
+  var rng = at.sh.getRange(at.row, 2, 1, at.months.length), now = rng.getFormulas()[0], props = PropertiesService.getScriptProperties(), key = 'PLAN_' + (p === ME ? 'me' : 'partner') + '_' + item, base = props.getProperty(key);
+  /* 書き始める前に全部たしかめる */
+  var cells = (req.cells || []).map(function (c) {
+    var i = at.months.indexOf(String(c.m));
+    if (i < 0) throw new Error('見込みの月');
+    if (c.v === '' || c.v === undefined) throw new Error('見込みの金額');
+    return { i: i, v: c.v === null ? null : value_('amount', c.v) };
+  });
+  if (!base) {
+    var k = -1; now.forEach(function (x, i) { if (k < 0 && x !== '') k = i; });
+    if (k >= 0) { base = at.sh.getRange(at.row, 2 + k).getFormulaR1C1(); props.setProperty(key, base); }
+  }
+  if (!base && cells.some(function (c) { return c.v === null; })) throw new Error('元の計算式が分かりません');
+  cells.forEach(function (c) {
+    var cell = at.sh.getRange(at.row, 2 + c.i);
+    if (c.v === null) { if (now[c.i] === '') cell.setFormulaR1C1(base); }
+    else cell.setValue(PLAN[item].sign * (c.v ? c.v + kept : 0));
+  });
+  return true;
+}
+
 /* 値をシート用に直す：日付は日付、金額は数値、ほかは文字 */
 function value_(f, v) {
   if (v === undefined || v === null) return '';
@@ -298,6 +358,7 @@ function day_(d, tz) { return d instanceof Date ? Utilities.formatDate(d, tz, 'y
 function readMine_() {
   var o = readAll_(), me = o.persons.me;
   o.summary = me.summary; o.months = me.months; o.fixed = me.fixed;
+  try { o.plan = plan_(SpreadsheetApp.getActive()); } catch (err) { console.warn('見込みを読めません：' + err); }
   return o;
 }
 
@@ -396,10 +457,13 @@ function pre_(ss) {
   return function (name) { if (by[name] === undefined) throw new Error('「前提」に「' + name + '」がありません'); return num_(by[name]) || 0; };
 }
 
+/* 賞与の振込額のほかに貯金に増える分（労金預金＋財形） */
+function kept_(pre, who) { return who === ME ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0; }
+
 function syncSim_(sim, rows, fx, pre, labels, month, who, monthly) {
   var mine = who === ME, share = pre('本人の負担割合（初期費用・家電家具・食費など）');
   var need = function (item, i) { var v = sim(item, i); if (v === null || isNaN(v)) throw new Error('「' + who + '」に「' + item + '」がありません'); return v; };
-  var kept = mine ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0; /* 振込額のほかに貯金に増える分（労金預金＋財形） */
+  var kept = kept_(pre, who);
   var outside = mine ? pre('冬賞与：ろうきん財形') : 0;
   var endRow = who + 'の月末残高';
   /* その月の固定費のうち、cond に合う分 */
