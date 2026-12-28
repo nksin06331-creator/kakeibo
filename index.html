@@ -1764,9 +1764,9 @@ var GNQr = (function () {
   function goal(it) {
     var d = KK.view(); if (!d) return;
     var P = d.persons[KK.side(it.payer)], m = P && P.months.filter(function (x) { return x.m === KK.monthKey(it.date); })[0];
-    /* 残高には天引きの積立が入っていないので、予定からも外して比べる */
+    /* 残高には天引きの積立が入っていないので、シミュの予定に入っている天引きの分を外して比べる */
     var sy = m && P.sync && P.sync.filter(function (x) { return x.m === m.m; })[0];
-    if (sy) m = { m: m.m, bal: m.bal == null ? null : m.bal - sy.saved };
+    if (sy) m = { m: m.m, bal: m.bal == null ? null : m.bal - (sy.simSaved != null ? sy.simSaved : sy.saved) };
     if (!m || m.bal == null || it.amount < m.bal) return;
     $('goalTx').textContent = m.m.slice(5).replace(/^0/, '') + '月の予定の月末残高を超えました';
     $('goalSub').textContent = '予定 ' + KK.yen(m.bal) + '円 ／ 実際 ' + KK.yen(it.amount) + '円（+' + KK.yen(it.amount - m.bal) + '円）';

@@ -16,7 +16,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 7;
+var VERSION = 8;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -254,13 +254,13 @@ function readAll_() {
   var jointSync = null;
   try {
     var pre = pre_(ss);
-    me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME);
+    me.sync = syncSim_(simRows_(ss, ME, labels), rows, fx, pre, labels, me.summary.month, ME, memo.monthly[ME] || 0);
     /* 貯金の推計にも、入れた賞与の月の労金預金を足す（最後の残高のあとの分だけ） */
     me.sync.forEach(function (x) {
       if (!x.rokin || !rows.some(function (it) { return it.sheet === 'income' && it.kind === '賞与' && it.payer === ME && it.date.slice(0, 7).replace('-', '/') === x.m && it.date > me.summary.lastBalanceDate; })) return;
       me.summary.estimate += x.rokin; me.summary.incomeAfter += x.rokin;
     });
-    partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER);
+    partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER, memo.monthly[PARTNER] || 0);
     jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
   } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
   return { persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
@@ -309,10 +309,11 @@ function partner_(ss, rows, labels, month) {
 /* ===== 同期：実績がある区分は実績、ない区分はシミュの見込みで、月末残高を計算し直す =====
    ・口座：前の月末＋入金−出金。「残高」に実際の残高があれば、そこを新しいスタートにする
    ・労金預金：賞与から引かれるが、口座（ろうきん）に入るので口座のお金に数える。「賞与」には振込額だけを入れるので、労金預金は「前提」シートの額を足す
-   ・天引き：口座の外に積み立てる分（財形など）。「残高」には入っていない前提。「投資の評価額」に「財形など」があれば、その月末をその額に合わせる
+   ・天引き：口座の外に積み立てる分（財形など）。「残高」には入っていない前提。「投資の評価額」に「財形など」があれば、その月末をその額に合わせる。
+     給与から毎月引かれる積立は「アプリ連携メモ」の「本人の毎月の天引き積立」の額を足す（手取りはもう引かれたあとなので、口座からは引かない）
    ・NISA：積立を足していく。「投資の評価額」に NISA があれば、その月末をその額に合わせる
    ・個別株：最後に入れた評価額のまま横ばいで置く（値上がりは見込まない）。NISA と同じく、すぐ使えるお金には数えない
-   ・月末残高（end）＝口座＋天引き。実績が 1 件もなければ、シミュの月末残高と同じになる */
+   ・月末残高（end）＝口座＋天引き。実績も毎月の天引き積立もなければ、シミュの月末残高と同じになる */
 var CUT_DAY = 15; /* この日までに入れた残高は給料や引き落としの前、あとなら済んだあととみなす */
 
 /* 「前提」シートを、A 列の項目名で引く */
@@ -322,7 +323,7 @@ function pre_(ss) {
   return function (name) { if (by[name] === undefined) throw new Error('「前提」に「' + name + '」がありません'); return num_(by[name]) || 0; };
 }
 
-function syncSim_(sim, rows, fx, pre, labels, month, who) {
+function syncSim_(sim, rows, fx, pre, labels, month, who, monthly) {
   var mine = who === ME, share = pre('本人の負担割合（初期費用・家電家具・食費など）');
   var need = function (item, i) { var v = sim(item, i); if (v === null || isNaN(v)) throw new Error('「' + who + '」に「' + item + '」がありません'); return v; };
   var kept = mine ? Math.max(0, pre('冬賞与で貯金に増える額（自動）') - pre('冬賞与：口座への振込額（自動）')) : 0; /* 振込額のほかに貯金に増える分（労金預金＋財形） */
@@ -341,7 +342,7 @@ function syncSim_(sim, rows, fx, pre, labels, month, who) {
     return own.filter(function (it) { return it.sheet === sheet && (!kind || it.kind === kind) && it.date.slice(0, 7).replace('-', '/') === m; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; })[0];
   };
-  var bank = need(endRow, 0) - need('月の増減', 0), saved = 0, nisa = mine ? pre('本人：今のNISAの評価額') : 0, stock = 0;
+  var bank = need(endRow, 0) - need('月の増減', 0), saved = 0, simSaved = 0, nisa = mine ? pre('本人：今のNISAの評価額') : 0, stock = 0;
 
   return labels.map(function (m, i) {
     var its = own.filter(function (it) { return it.date.slice(0, 7).replace('-', '/') === m; });
@@ -382,11 +383,12 @@ function syncSim_(sim, rows, fx, pre, labels, month, who) {
     var total = function (from) { return parts.reduce(function (a, p) { return a + flow(p, from); }, 0); };
     var calc = bank + total(''), real = latest('balance', m), worth = latest('asset', m, 'NISA'), shares = latest('asset', m, '個別株'), zaikei = latest('asset', m, '財形など');
     bank = real ? real.amount + total(real.date) : calc;
-    saved = zaikei ? zaikei.amount : saved + hold;
+    saved = zaikei ? zaikei.amount : saved + hold + monthly;
+    simSaved += hold;
     nisa = worth ? worth.amount : nisa + (nisaIn || nisaPlan);
     if (shares) stock = shares.amount;
     return {
-      m: m, end: Math.round(bank + saved), bank: Math.round(bank), saved: Math.round(saved), rokin: Math.round(rokin), nisa: Math.round(nisa), stock: stock,
+      m: m, end: Math.round(bank + saved), bank: Math.round(bank), saved: Math.round(saved), simSaved: Math.round(simSaved), rokin: Math.round(rokin), nisa: Math.round(nisa), stock: stock,
       gap: real ? Math.round(bank - calc) : null, realDate: real ? real.date : '', nisaReal: !!worth, nisaPlan: Math.round(nisaPlan),
       parts: m === month ? parts.map(function (p) { return { name: p.name, plan: Math.round(p.plan), value: Math.round(flow(p, '')), real: !!p.its.length }; }) : undefined,
       real: !!(real || worth || shares || zaikei || parts.some(function (p) { return p.its.length; }))
@@ -419,11 +421,12 @@ function both_(rows, labels, month) {
 
 /* 「アプリ連携メモ」シートの設定：表示名と、パートナーの携帯にも全部出すか */
 function memo_(ss) {
-  var sh = ss.getSheetByName('アプリ連携メモ'), out = { names: { me: '', partner: '' }, share: false };
+  var sh = ss.getSheetByName('アプリ連携メモ'), out = { names: { me: '', partner: '' }, share: false, monthly: {} };
   if (!sh) return out;
   sh.getRange('A1:B40').getValues().forEach(function (r) {
     if (r[0] === ME + 'の表示名') out.names.me = String(r[1]).slice(0, 12);
     if (r[0] === PARTNER + 'の表示名') out.names.partner = String(r[1]).slice(0, 12);
+    [ME, PARTNER].forEach(function (w) { if (r[0] === w + 'の毎月の天引き積立') out.monthly[w] = Math.max(0, Number(r[1]) || 0); });
     if (r[0] === PARTNER + 'の携帯にも全部出す') out.share = String(r[1]).trim() === 'はい';
   });
   return out;
