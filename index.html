@@ -51,6 +51,8 @@
 .ux [hidden],[hidden]{display:none!important}
 
 *,*::before,*::after{box-sizing:border-box}
+/* 2 回続けて押しても画面が拡大しないようにする（2 本指での拡大は残す） */
+*{touch-action:manipulation}
 html,body{margin:0;min-height:100%}
 html{accent-color:var(--acc);caret-color:var(--acc);scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
 ::selection{background:var(--acc-ring)}
