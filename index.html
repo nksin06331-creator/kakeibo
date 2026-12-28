@@ -740,7 +740,8 @@ window.KK = (function () {
 
 <!-- Lucian UX/UI Prompt #098 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#098 -->
 <!-- 変更点：貯金の推計を出す署名要素として使用。ライブ更新（乱数で数字が動く）と一時停止ボタンは、データがライブではないので外した。
-     線は「予定の月末残高」など、スプレッドシートの実データ。数字は28px・700、単位「円」を1段小さく。色は第6章のトークン。幅は可変。 -->
+     線は「予定の月末残高」など、スプレッドシートの実データ。数字は28px・700、単位「円」を1段小さく。色は第6章のトークン。幅は可変。
+     グラフに金額と年の目盛りを付け、なぞる・押す・左右のボタン・矢印キーで選んだ月の金額を上に出すようにした（自作）。 -->
 <style>
 .u098{position:relative;display:flex;flex-direction:column}
 .u098-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--ux-ink-2)}
@@ -754,13 +755,32 @@ window.KK = (function () {
 .u098-bd{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);font-weight:700;font-variant-numeric:tabular-nums;transition:color .3s,background-color .3s}
 .u098-bd svg{width:10px;height:10px;fill:currentColor;transition:transform .4s var(--ux-spring)}
 .u098-bd.dn svg{transform:rotate(180deg)}
-.u098-sp{position:relative;height:128px;margin:12px -20px 0;overflow:hidden}
-.u098-sp svg{display:block;width:100%;height:128px;overflow:visible}
+.u098-rd{display:flex;align-items:center;gap:4px;margin-top:12px;padding:4px;border-radius:12px;background:var(--ux-page)}
+.u098-rd .md{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums}
+.u098-rd .mo{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:var(--ux-ink-2)}
+.u098-rd .mo i{padding:0 8px;border-radius:6px;background:var(--ux-surface-2);font-style:normal;color:var(--ux-ink-2)}
+.u098-rd .mo i.is-real{background:var(--ux-accent-soft);color:var(--ux-accent)}
+.u098-rd .am{font-size:20px;font-weight:700;line-height:28px}
+.u098-rd .am small{margin-left:4px;font-size:14px;font-weight:500}
+.u098-rd .sb{font-size:12px;color:var(--ux-ink-3)}
+.u098-nv{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--ux-ink-2)}
+.u098-nv:hover:not(:disabled){background:var(--ux-surface-2)}
+.u098-nv:disabled{opacity:.3;cursor:default}
+.u098-nv svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u098-sp{position:relative;height:176px;margin:8px -20px 0;overflow:hidden;cursor:crosshair;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.u098-sp:focus-visible{outline-offset:-2px;border-radius:8px}
+.u098-sp svg{display:block;width:100%;height:176px}
 .u098-ln{fill:none;stroke:var(--ux-accent);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
 .u098-gd stop{stop-color:var(--ux-accent)}
-.u098-hd{fill:var(--ux-accent);stroke:var(--ux-surface);stroke-width:2.5}
-.u098-ax{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
-.u098-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.u098-gr line{stroke:var(--ux-line);stroke-width:1}
+.u098-gr text{fill:var(--ux-ink-3);font-size:12px;font-variant-numeric:tabular-nums}
+.u098-vl{stroke:var(--ux-ink-3);stroke-width:1}
+.u098-hd{fill:var(--ux-surface);stroke:var(--ux-accent);stroke-width:2}
+.u098-pt{fill:var(--ux-accent);stroke:var(--ux-surface);stroke-width:2.5}
+.u098-ft{display:flex;align-items:center;gap:8px;min-height:44px;font-size:12px;color:var(--ux-ink-3)}
+.u098-ft span{flex:1;min-width:0}
+.u098-bk{flex:none;min-height:44px;padding:0 4px;border:0;background:none;font-size:14px;font-weight:500;color:var(--ux-accent)}
+.u098-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
 .u098-tb{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:44px;padding:8px 12px;border:0;border-radius:12px;background:var(--ux-surface-2);text-align:left;transition:background-color .2s,box-shadow .25s,transform .3s var(--ux-spring)}
 .u098-tb:hover{background:var(--ux-surface-3)}
 .u098-tb:active{transform:scale(.96)}
@@ -773,8 +793,13 @@ window.KK = (function () {
   <div class="u098-h"><span class="u098-tt">貯金の推計（本人）</span><small class="u098-at"></small></div>
   <div class="u098-num" role="img"></div>
   <div class="u098-dl"><span class="u098-bd"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5L9 7.5H1z"/></svg><b></b></span><span class="u098-cap"></span></div>
-  <div class="u098-sp" aria-hidden="true"><svg><defs><linearGradient class="u098-gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".26"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><g class="u098-g"><path class="u098-ar"/><path class="u098-ln"/><circle class="u098-hd" r="5"/></g></svg></div>
-  <div class="u098-ax" aria-hidden="true"><span></span><span></span></div>
+  <div class="u098-rd">
+    <button class="u098-nv press" type="button" aria-label="前の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+    <div class="md"><div class="mo"><span></span><i></i></div><div class="am"><b></b><small>円</small></div><div class="sb"></div></div>
+    <button class="u098-nv press" type="button" aria-label="次の月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="u098-sp" role="slider" tabindex="0" aria-label="グラフの月を選ぶ"><svg aria-hidden="true"><defs><linearGradient class="u098-gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".22"/><stop offset="1" stop-opacity="0"/></linearGradient></defs><g class="u098-gr"></g><path class="u098-ar"/><line class="u098-vl"/><path class="u098-ln"/><circle class="u098-hd" r="4"/><circle class="u098-pt" r="6"/></svg></div>
+  <div class="u098-ft"><span></span><button class="u098-bk press" type="button">今月に戻る</button></div>
   <div class="u098-tabs" role="group" aria-label="見る数字"></div>
 </div>
 <script>
@@ -783,10 +808,12 @@ window.KK = (function () {
   document.getElementById(root.dataset.slot).appendChild(root);
   var uidg = 'u098' + Math.random().toString(36).slice(2, 7);
   var num = root.querySelector('.u098-num'), tt = root.querySelector('.u098-tt'), at = root.querySelector('.u098-at'), bd = root.querySelector('.u098-bd'), bdv = bd.querySelector('b'), cap = root.querySelector('.u098-cap');
-  var svg = root.querySelector('.u098-sp svg'), ln = root.querySelector('.u098-ln'), ar = root.querySelector('.u098-ar'), hd = root.querySelector('.u098-hd'), tabs = root.querySelector('.u098-tabs'), ax = root.querySelectorAll('.u098-ax span');
+  var svg = root.querySelector('.u098-sp svg'), ln = root.querySelector('.u098-ln'), ar = root.querySelector('.u098-ar'), hd = root.querySelector('.u098-hd'), tabs = root.querySelector('.u098-tabs');
+  var sp = root.querySelector('.u098-sp'), gr = root.querySelector('.u098-gr'), vl = root.querySelector('.u098-vl'), pt = root.querySelector('.u098-pt'), rd = root.querySelector('.u098-rd'), nav = root.querySelectorAll('.u098-nv'), back = root.querySelector('.u098-bk'), note = root.querySelector('.u098-ft span');
   var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.querySelector('.u098-gd').id = uidg; ar.setAttribute('fill', 'url(#' + uidg + ')');
-  var was = null, H = 128, k = 0, shown = '', M = [], tw = 0, ys = null;
+  var T = 12, B = 148, L = 68, R = 24; /* グラフの上下と左右の端。左は金額の目盛りの幅 */
+  var was = null, sel = '', k = 0, shown = '', M = [], tw = 0, ys = null;
   var NAMES = ['貯金の推計', '今月の支出', '予定との差'];
   var tb = NAMES.map(function (name, i) {
     var b = document.createElement('button');
@@ -819,15 +846,77 @@ window.KK = (function () {
     num.setAttribute('aria-label', M[k].tab + ' ' + str);
   }
   function W() { return Math.max(200, svg.getBoundingClientRect().width || 340); }
-  function domain(v) { var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), p = (mx - mn) * 0.35 || Math.abs(mx) * 0.1 || 1; return [mn - p, mx + p]; }
-  function paint(m, y) {
-    var w = W(), n = y.length - 1, step = n ? (w - 16) / n : 0;
-    var p = y.map(function (v, i) { return (i ? 'L' : 'M') + (8 + i * step).toFixed(1) + ' ' + v.toFixed(1); }).join('');
-    ln.setAttribute('d', p); ar.setAttribute('d', p + 'L' + (8 + n * step).toFixed(1) + ' ' + (H + 4) + 'L8 ' + (H + 4) + 'Z');
-    var h = Math.min(m.head, n);
-    hd.setAttribute('cx', (8 + h * step).toFixed(1)); hd.setAttribute('cy', (y[h] || 0).toFixed(1));
+  /* 目盛り：きりのいい金額で 3〜5 本。線はその範囲に収める */
+  function scale(v) {
+    var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), span = mx - mn || Math.abs(mx) || 10000;
+    var raw = span / 3, p = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 5, 10].filter(function (x) { return x * p >= raw; })[0] * p;
+    var lo = Math.floor(mn / st) * st, hi = Math.ceil(mx / st) * st, t = [];
+    if (hi === lo) hi += st;
+    for (var i = 0; i <= Math.round((hi - lo) / st); i++) t.push(lo + i * st);
+    return { lo: lo, hi: hi, t: t };
   }
-  function toY(m) { var dom = domain(m.v); return m.v.map(function (v) { return 8 + (1 - (v - dom[0]) / (dom[1] - dom[0])) * (H - 16); }); }
+  function man(v) { var a = Math.abs(v); return (v < 0 ? '−' : '') + (a >= 10000 ? (Math.round(a / 1000) / 10).toLocaleString('ja-JP') + '万' : Math.round(a).toLocaleString('ja-JP')); }
+  function px(m, i) { var n = m.v.length - 1; return n ? L + i * (W() - L - R) / n : (L + W() - R) / 2; }
+  function py(c, v) { return T + (1 - (v - c.lo) / (c.hi - c.lo)) * (B - T); }
+  function grid(m) {
+    var c = scale(m.v), w = W(), h = '', n = m.v.length - 1;
+    c.t.forEach(function (v) { var y = py(c, v).toFixed(1); h += '<line x1="' + L + '" x2="' + (w - R) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (L - 8) + '" y="' + (+y + 4) + '" text-anchor="end">' + man(v) + '</text>'; });
+    /* 下の目盛り：長い期間は年の始まり、短い期間は最初と最後の月 */
+    m.ms.forEach(function (x, i) {
+      var yr = n > 14 && /\/01$/.test(x), end = n <= 14 && (i === 0 || i === n);
+      if (yr || end) h += '<text x="' + px(m, i).toFixed(1) + '" y="168" text-anchor="' + (yr || !n ? 'middle' : i ? 'end' : 'start') + '">' + (yr ? x.slice(0, 4) + '年' : x) + '</text>';
+    });
+    gr.innerHTML = h;
+  }
+  function at0(m) { var i = m.ms.indexOf(sel); return i < 0 ? m.head : i; }
+  function paint(m, y) {
+    var n = y.length - 1, p = y.map(function (v, i) { return (i ? 'L' : 'M') + px(m, i).toFixed(1) + ' ' + v.toFixed(1); }).join('');
+    ln.setAttribute('d', n ? p : ''); ar.setAttribute('d', n ? p + 'L' + px(m, n).toFixed(1) + ' ' + B + 'L' + L + ' ' + B + 'Z' : '');
+    var i = at0(m), x = px(m, i).toFixed(1);
+    hd.setAttribute('cx', px(m, m.head).toFixed(1)); hd.setAttribute('cy', y[m.head].toFixed(1)); hd.style.display = i === m.head ? 'none' : '';
+    pt.setAttribute('cx', x); pt.setAttribute('cy', y[i].toFixed(1));
+    vl.setAttribute('x1', x); vl.setAttribute('x2', x); vl.setAttribute('y1', T); vl.setAttribute('y2', B);
+  }
+  /* 選んだ月の金額 */
+  function read(m) {
+    var i = at0(m), x = m.ms[i], n = m.v.length - 1, tag = m.tag ? m.tag(i) : '', el = rd.querySelector('.mo i'), t = x.slice(0, 4) + '年' + (+x.slice(5)) + '月' + m.unit;
+    rd.querySelector('.mo span').textContent = t;
+    el.hidden = !tag; el.textContent = tag; el.classList.toggle('is-real', tag !== '' && tag !== '見込み' && tag !== '予定');
+    rd.querySelector('.am b').textContent = txt(m.v[i]).slice(0, -1);
+    rd.querySelector('.sb').textContent = m.sub(i);
+    nav[0].disabled = i <= 0; nav[1].disabled = i >= n;
+    back.hidden = i === m.head;
+    sp.setAttribute('aria-valuemin', 0); sp.setAttribute('aria-valuemax', n); sp.setAttribute('aria-valuenow', i);
+    sp.setAttribute('aria-valuetext', t + ' ' + txt(m.v[i]) + (tag ? '（' + tag + '）' : ''));
+  }
+  function choose(i) {
+    var m = M[k]; if (!m || !ys) return;
+    i = Math.max(0, Math.min(m.v.length - 1, i));
+    if (i === at0(m)) return;
+    sel = i === m.head ? '' : m.ms[i]; /* 今月は覚えない。月が替わったら新しい今月が出る */
+    paint(m, ys); read(m);
+  }
+  function near(e) { var m = M[k], n = m.v.length - 1, x = e.clientX - svg.getBoundingClientRect().left; choose(n ? Math.round((x - L) / (W() - L - R) * n) : 0); }
+  /* 指は横になぞったときか、軽く押したときだけ選ぶ（縦のスクロールでは変えない）。マウスは乗せるだけ */
+  var from = null;
+  sp.addEventListener('pointerdown', function (e) { from = { x: e.clientX, on: false }; });
+  sp.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'mouse') { near(e); return; }
+    if (!from) return;
+    if (!from.on && Math.abs(e.clientX - from.x) > 6) { from.on = true; sp.setPointerCapture(e.pointerId); }
+    if (from.on) near(e);
+  });
+  sp.addEventListener('pointerup', function (e) { if (from) near(e); from = null; });
+  sp.addEventListener('pointercancel', function () { from = null; });
+  sp.addEventListener('keydown', function (e) {
+    var i = at0(M[k]), to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1, PageDown: i - 12, PageUp: i + 12, Home: 0, End: M[k].v.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); choose(to);
+  });
+  nav[0].addEventListener('click', function () { choose(at0(M[k]) - 1); });
+  nav[1].addEventListener('click', function () { choose(at0(M[k]) + 1); });
+  back.addEventListener('click', function () { choose(M[k].head); sp.focus({ preventScroll: true }); });
+  function toY(m) { var c = scale(m.v); return m.v.map(function (v) { return py(c, v); }); }
   function txt(v) { return (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('ja-JP') + '円'; }
   function show(i, fresh) {
     var m = M[i];
@@ -837,12 +926,13 @@ window.KK = (function () {
     bd.hidden = m.badge == null || Math.round(m.badge) === 0;
     if (m.badge != null) { var up = m.badge >= 0; bd.classList.toggle('dn', !up); bd.style.setProperty('--c', up ? 'var(--ux-mint)' : 'var(--ux-danger)'); bdv.textContent = (up ? '+' : '−') + Math.abs(Math.round(m.badge)).toLocaleString('ja-JP'); }
     cap.textContent = m.cap;
-    ax[0].textContent = m.from; ax[1].textContent = m.to;
+    note.textContent = m.note;
+    grid(m); read(m);
   }
   function pick(i) {
     k = i;
     tb.forEach(function (b, j) { b.setAttribute('aria-pressed', String(j === i)); });
-    var to = toY(M[i]), from = ys && ys.length === to.length ? ys : to.map(function () { return H / 2; }), t0 = performance.now();
+    var to = toY(M[i]), from = ys && ys.length === to.length ? ys : to.map(function () { return (T + B) / 2; }), t0 = performance.now();
     cancelAnimationFrame(tw);
     (function f(n) {
       if (!root.isConnected) return;
@@ -857,10 +947,11 @@ window.KK = (function () {
     var a = d.persons.me, b = d.persons.partner, add = function (x, y) { return (x || 0) + (y || 0); };
     return {
       summary: { estimate: add(a.summary.estimate, b.summary.estimate), lastBalance: add(a.summary.lastBalance, b.summary.lastBalance) },
-      sync: d.jointSync ? d.jointSync.map(function (v) { return { end: v }; }) : null,
+      sync: d.jointSync ? d.jointSync.map(function (v, i) { return { end: v, real: !!((a.sync && a.sync[i] || {}).real || (b.sync && b.sync[i] || {}).real) }; }) : null,
       months: a.months.map(function (m, i) { var n = b.months[i] || {}; return { m: m.m, plan: add(m.plan, n.plan), total: add(m.total, n.total), bal: d.joint && d.joint[i] != null ? d.joint[i] : add(m.bal, n.bal) }; })
     };
   }
+  function step(v, i) { if (!i) return 'グラフの最初の月'; var g = Math.round(v[i] - v[i - 1]); return '前の月から ' + (g > 0 ? '+' : g < 0 ? '−' : '±') + KK.yen(Math.abs(g)) + '円'; }
   function build(d) {
     var sc = KK.scope(), who = KK.sel(), P = sc === 'person' ? d.persons[KK.side(who)] : sc === 'all' ? sum(d) : null, cur = d.summary.month;
     var nm = who === 'both' ? 'ふたり' : KK.name(who);
@@ -871,21 +962,24 @@ window.KK = (function () {
       var one = function (w) { return [KK.name(w), function (m) { return m[KK.side(w)]; }]; };
       M = (who === 'both' ? [['ふたり', function (m) { return m.me + m.partner; }], one('本人'), one('彼女')] : [one(who)]).map(function (x) {
         var v = bs.slice(0, bi + 1).map(x[1]);
-        return { tab: x[0], title: x[0] + 'の今月の支出（' + cur + '）', value: v[v.length - 1] || 0, badge: null, cap: bi > 0 ? '先月 ' + KK.yen(v[bi - 1]) + '円' : 'カード請求と家計簿の合計', v: v.length < 2 ? [v[0] || 0, v[0] || 0] : v, head: 99, from: bi > 0 ? bs[0].m : '', to: cur };
+        return { tab: x[0], title: x[0] + 'の今月の支出（' + cur + '）', value: v[v.length - 1] || 0, badge: null, cap: bi > 0 ? '先月 ' + KK.yen(v[bi - 1]) + '円' : 'カード請求と家計簿の合計', v: v.length ? v : [0], ms: v.length ? bs.slice(0, bi + 1).map(function (m) { return m.m; }) : [cur], head: Math.max(0, bi), unit: 'の支出', sub: function (i) { return step(v, i); }, note: 'なぞると、月ごとの金額が見られます' };
       });
     } else {
       var s = P.summary, ms = P.months, ci = -1;
       ms.forEach(function (m, i) { if (m.m === cur) ci = i; });
       if (ci < 0) ci = ms.length - 1;
-      var now = ms[ci] || {}, past = ms.slice(0, ci + 1);
+      var now = ms[ci] || {}, past = ms.slice(0, ci + 1), lab = past.map(function (m) { return m.m; });
+      var ends = ms.map(function (m, i) { return P.sync ? P.sync[i].end : m.bal || 0; });
       M = [
         { tab: NAMES[0], title: nm + 'の貯金の推計', value: s.estimate || 0, badge: s.lastBalance != null ? (s.estimate || 0) - s.lastBalance : null,
-          cap: sc === 'all' ? '最後に入れた実際の残高から' : s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ms.map(function (m, i) { return P.sync ? P.sync[i].end : m.bal || 0; }), head: ci,
-          from: ms.length ? ms[0].m : '', to: ms.length ? ms[ms.length - 1].m + (P.sync ? '　線は月末残高の見込み' : '　線は予定の月末残高') : '' },
-        { tab: NAMES[1], title: nm + 'の今月の支出（' + cur + '）', value: now.total || 0, badge: null, cap: '予定 ' + KK.yen(now.plan) + '円', v: past.map(function (m) { return m.total || 0; }).concat(past.length < 2 ? [now.total || 0] : []), head: 99,
-          from: past.length ? past[0].m : '', to: cur },
+          cap: sc === 'all' ? '最後に入れた実際の残高から' : s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ends, ms: ms.map(function (m) { return m.m; }), head: ci, unit: '末',
+          tag: function (i) { return !P.sync ? '予定' : i < ci && P.sync[i].real ? '一部実績' : '見込み'; }, sub: function (i) { return step(ends, i); },
+          note: P.sync ? '月末残高の見込み。NISA・個別株は別' : '線は予定の月末残高' },
+        { tab: NAMES[1], title: nm + 'の今月の支出（' + cur + '）', value: now.total || 0, badge: null, cap: '予定 ' + KK.yen(now.plan) + '円', v: past.map(function (m) { return m.total || 0; }), ms: lab, head: ci, unit: 'の支出',
+          sub: function (i) { return '予定 ' + KK.yen(past[i].plan) + '円'; }, note: 'カード請求と家計簿の合計' },
         { tab: NAMES[2], title: nm + 'の予定との差（' + cur + '）', value: now.total ? (now.plan || 0) - now.total : now.plan || 0, badge: null, cap: now.total ? (now.plan - now.total >= 0 ? '予定より少なく使えています' : '予定を超えています') : 'まだ今月の入力がありません',
-          v: past.map(function (m) { return m.total ? (m.plan || 0) - m.total : 0; }).concat(past.length < 2 ? [0] : []), head: 99, from: past.length ? past[0].m : '', to: cur }
+          v: past.map(function (m) { return m.total ? (m.plan || 0) - m.total : 0; }), ms: lab, head: ci, unit: 'の差',
+          sub: function (i) { var m = past[i]; return !m.total ? 'この月は入力がありません' : m.plan - m.total >= 0 ? '予定より少なく使えました' : '予定を超えました'; }, note: 'プラスは、予定より少なく使えた分' }
       ];
     }
     tabs.hidden = M.length < 2;
@@ -902,7 +996,7 @@ window.KK = (function () {
     if (first || was !== key) { var keep = was && was.indexOf(sc) === 0 && M[k]; was = key; if (!keep) ys = null; pick(first || keep ? Math.min(k, M.length - 1) : 0); }
     else { ys = toY(M[k]); paint(M[k], ys); show(k, false); }
   });
-  window.addEventListener('resize', function () { if (M[k] && ys) paint(M[k], ys); });
+  window.addEventListener('resize', function () { if (M[k] && ys) { grid(M[k]); paint(M[k], ys); } });
 })();
 </script>
 
