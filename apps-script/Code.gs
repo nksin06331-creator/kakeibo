@@ -6,8 +6,8 @@
  * データをやり取りします。使い方は README の「最初の設定」を見てください。
  *
  * ・1 行目の @OnlyCurrentDoc で、触れるのを「このスプレッドシートだけ」に限っています
- * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」の 5 シートだけです。
- *   「投資の評価額」シートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
+ * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」「投資の評価額」「家具・家電・日用品」の 6 シートだけです。
+ *   「投資の評価額」「家具・家電・日用品」のシートと「カード請求」の「うちNISA」の列は、初めて入れたときに自動で作ります
  * ・「固定費」シートは、アプリの設定から足したり変えたりしたときに、一覧の表（A〜G 列）だけを書き換えます。
  *   自動計算の H・I 列には書きません。行を見分けるための ID を J 列に付けます
  * ・「本人」「彼女」シートは、アプリの設定から見込みを変えたときに、給料・賞与・生活費などの行の、選んだ月のセルだけを書き換えます
@@ -19,7 +19,7 @@
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 10;
+var VERSION = 11;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -29,11 +29,13 @@ var SHEETS = {
   income: { name: '収入', cols: { id: 'ID', date: '日付', amount: '金額', kind: '種類', payer: '受け取る人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
   balance: { name: '残高', cols: { id: 'ID', date: '日付', amount: '実際の残高', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
   /* 「残高」に混ぜると「月次サマリー」の貯金の推計が狂うので、別のシートにする */
-  asset: { name: '投資の評価額', auto: true, cols: { id: 'ID', date: '日付', amount: '評価額', kind: '種類', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } }
+  asset: { name: '投資の評価額', auto: true, cols: { id: 'ID', date: '日付', amount: '評価額', kind: '種類', payer: '人', memo: 'メモ', created: '登録日時', deleted: '削除' } },
+  /* 買ったものの記録だけ。同じ買い物がカード請求や支出にも入るので、貯金や支出の計算には使わない（readAll_ で分ける） */
+  buy: { name: '家具・家電・日用品', auto: true, cols: { id: 'ID', date: '買った日', name: '買ったもの', amount: '金額', kind: '分類', payer: '払った人', memo: 'メモ', created: '登録日時', deleted: '削除' } }
 };
 /* アプリから直してよい項目（ID・登録日時は直さない） */
 var ME = '本人', PARTNER = '彼女'; /* シートの「払う人」の値と同じ */
-var EDITABLE = ['date', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted', 'nisa'];
+var EDITABLE = ['date', 'name', 'amount', 'cat', 'card', 'kind', 'payer', 'method', 'memo', 'deleted', 'nisa'];
 
 /** 最初に 1 回だけ実行する：合言葉を作って実行ログに表示する */
 function setup() {
@@ -140,6 +142,7 @@ function apply_(op, who) {
     });
     /* 数式の列（月の自動計算など）には書かない */
     var writable = fields_.map(function (f) { return map[f]; });
+    if (map.name !== undefined) sh.getRange(r, map.name + 1).setNumberFormat('@'); /* 品名が日付や数字に変わらないように */
     writable.forEach(function (c) { sh.getRange(r, c + 1).setValue(vals[c]); });
     return true;
   }
@@ -297,6 +300,7 @@ function value_(f, v) {
     if (!isFinite(n) || n < 0 || n > 99999999) throw new Error('amount');
     return n;
   }
+  if (f === 'name') return String(v).replace(/^[\s=+]+/, '').slice(0, 40);
   return String(v).slice(0, 200);
 }
 
@@ -313,7 +317,7 @@ function colMap_(sh, def) {
   return map;
 }
 
-/* 入力のシート。「投資の評価額」だけは、なければ作る */
+/* 入力のシート。auto のシート（投資の評価額、家具・家電・日用品）は、なければ作る */
 function sheet_(def) {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(def.name);
   if (sh || !def.auto) return sh;
@@ -367,7 +371,7 @@ function readPartner_() {
   var o = readAll_(), share = o.share;
   o.summary = { month: o.persons.me.summary.month }; o.months = []; o.fixed = [];
   if (!share) {
-    delete o.persons.me; delete o.joint; delete o.jointSync;
+    delete o.persons.me; delete o.joint; delete o.jointSync; delete o.buyBudget;
     o.recent = o.recent.filter(function (it) { return it.sheet !== 'asset' || it.payer === PARTNER; });
     o.recent.forEach(function (it) { if (it.payer !== PARTNER) delete it.nisa; });
   }
@@ -375,7 +379,8 @@ function readPartner_() {
 }
 
 function readAll_() {
-  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rows = rows_(ss, tz), memo = memo_(ss);
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), every = rows_(ss, tz), memo = memo_(ss);
+  var isBuy = function (it) { return it.sheet === 'buy'; }, buys = every.filter(isBuy), rows = every.filter(function (it) { return !isBuy(it); });
   var fx = fixedRows_(ss.getSheetByName(FIXED.name)).filter(function (f) { return f.name !== '' && f.amount !== null; });
   var fixedOf = function (who) { return fx.filter(function (f) { return f.payer === who || f.payer === '2人で割る'; }); };
   var me = mine_(ss, tz), labels = me.months.map(function (m) { return m.m; }), both = both_(rows, labels, me.summary.month);
@@ -397,7 +402,10 @@ function readAll_() {
     partner.sync = syncSim_(simRows_(ss, PARTNER, labels), rows, fx, pre, labels, me.summary.month, PARTNER, memo.monthly[PARTNER] || 0);
     jointSync = labels.map(function (m, i) { return me.sync[i].end + partner.sync[i].end + (tot('出産・育児の累計', i) || 0); });
   } catch (err) { console.warn('同期の計算ができません：' + err); delete me.sync; delete partner.sync; jointSync = null; }
-  return { persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
+  /* 家具・家電・日用品の予算は、シミュの引っ越しの見込みをそのまま使う */
+  var budget = null;
+  try { budget = pre_(ss)('家電・家具・日用品（初期費用）'); } catch (err) { console.warn('予算を読めません：' + err); }
+  return { buys: buys, buyBudget: budget, persons: { me: me, partner: partner }, joint: joint, jointSync: jointSync, fixedShare: fixedShare, share: memo.share, cats: cats_(ss), names: memo.names, recent: recent_(rows), both: both };
 }
 
 /* 本人：「月次サマリー」シートの計算をそのまま使う */

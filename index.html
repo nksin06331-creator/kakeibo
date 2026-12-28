@@ -255,7 +255,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 [data-pad] .u019-chip[aria-pressed="true"] i{width:14px;margin-right:2px}
 [data-pad] .u019-chip[aria-pressed="true"] svg{width:14px}
 /* 続けて入れられるように、知らせはボタンに重ねず上に出す */
-[data-at=add] .u435{top:calc(env(safe-area-inset-top) + 8px);bottom:auto}
+:is([data-at=add],[data-at=buy]) .u435{top:calc(env(safe-area-inset-top) + 8px);bottom:auto}
 [data-at=add] .goal{top:calc(env(safe-area-inset-top) + 80px)}
 }
 /* ブラウザの中や背の低い携帯では、題字をしまって分類まで見えるようにする */
@@ -266,6 +266,27 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
 [data-pad] .u035{margin-top:0}
 .pad-k{grid-auto-rows:44px;gap:5px}
 }
+
+/* 家具・家電・日用品（自作：合計と一覧の配置） */
+.by-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1100px){.by-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:24px;align-items:start}}
+.by-t{display:flex;align-items:baseline;gap:4px;margin:4px 0 0;font-size:16px;font-weight:500}
+.by-t b{font-size:32px;line-height:1.3;font-variant-numeric:tabular-nums}
+.by-left{margin:0;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.by-left.is-over{color:var(--red);font-weight:700}
+.by-bar{display:flex;gap:2px;height:12px;margin:12px 0 4px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.by-bar i{display:block;flex:none;width:0;height:100%;transition:width .8s var(--soft)}
+.by-k0{background:var(--acc)}
+.by-k1{background:color-mix(in srgb,var(--acc) 62%,var(--surface))}
+.by-k2{background:color-mix(in srgb,var(--acc) 34%,var(--surface))}
+.by-dot{flex:none;width:12px;height:12px;border-radius:4px}
+#byKinds li:first-child{border-top:0}
+#byWho{margin-top:0}
+#byAddF{margin-bottom:12px}
+.by-f{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.by-f .ch{padding:0 14px}
+#byRows li{overflow:hidden}
+#byRows li.is-gone{animation:recOut .42s var(--soft) both}
 
 /* 設定（自作：フォームの配置） */
 .set{max-width:640px}
@@ -394,6 +415,7 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
       <li><button class="u417-it" type="button" data-v="home"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 9 10 3.5 16.5 9v7a1 1 0 0 1-1 1H12v-4.5H8V17H4.5a1 1 0 0 1-1-1z"/></svg><span class="u417-lb">ホーム</span></button></li>
       <li><button class="u417-it" type="button" data-v="add"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3.5"/><path d="M10 6.5v7M6.5 10h7"/></svg><span class="u417-lb">入力</span></button></li>
       <li><button class="u417-it" type="button" data-v="months"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg><span class="u417-lb">月ごと</span></button></li>
+      <li><button class="u417-it" type="button" data-v="buy"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7h11l-.7 8.6a1 1 0 0 1-1 .9H6.2a1 1 0 0 1-1-.9z"/><path d="M7.5 9V6a2.5 2.5 0 0 1 5 0v3"/></svg><span class="u417-lb">家具・家電</span></button></li>
       <li><button class="u417-it" type="button" data-v="set"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="u417-lb">設定</span></button></li>
     </ul>
     <button class="u417-tg" type="button" aria-expanded="true" aria-label="メニューを畳む"><span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></span></button>
@@ -502,6 +524,40 @@ html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-bot
       <div class="yr" id="yrRow" role="group" aria-label="年"></div>
       <table class="tbl"><thead><tr id="monthHead"></tr></thead><tbody id="monthBody"></tbody></table>
     </div>
+  </section>
+
+  <!-- ===== 家具・家電・日用品 ===== -->
+  <section class="view" id="v-buy" aria-label="家具・家電・日用品">
+    <div class="by-grid" id="byMain">
+      <div class="panel">
+        <div id="bySum">
+        <h2>買った合計</h2>
+        <p class="by-t"><b id="byTotal">0</b>円</p>
+        <p class="by-left" id="byLeft" hidden></p>
+        <div class="by-bar" id="byBar" aria-hidden="true"><i class="by-k0"></i><i class="by-k1"></i><i class="by-k2"></i></div>
+        <ul class="sy" id="byKinds"></ul>
+        <ul class="sy" id="byWho"></ul>
+        </div>
+        <div class="btns" id="byAddF"><button class="btn btn-main press" type="button" id="byAdd">買ったものを足す</button></div>
+        <p class="hint" id="byHint"></p>
+      </div>
+      <div class="panel" id="byListP">
+        <div class="rec-h"><h2>買ったもの</h2><small>押すと直せます</small></div>
+        <div class="by-f" id="byFilter" role="group" aria-label="分類でしぼる"></div>
+        <ul class="fx" id="byRows"></ul>
+        <p class="empty" id="byEmpty"></p>
+      </div>
+    </div>
+    <form class="panel add-wrap" id="byForm" hidden novalidate>
+      <div class="fx-h"><h2 id="byTitle"></h2><button class="ch press" type="button" id="byBack">やめる</button></div>
+      <div class="fld"><label for="byName">買ったもの</label><input class="inp" id="byName" autocomplete="off" maxlength="40" placeholder="例：冷蔵庫"></div>
+      <div class="fld"><label for="byAmount">金額（円）</label><input class="inp fx-am" id="byAmount" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="fld"><span class="lb">分類</span><div class="row" id="byKind" role="group" aria-label="分類"></div></div>
+      <div class="fld"><span class="lb">払った人</span><div class="row" id="byPayer" role="group" aria-label="払った人"></div></div>
+      <div class="fld"><span class="lb" id="byDateLb">買った日</span><div class="row"><input class="inp" type="date" id="byDate" aria-labelledby="byDateLb"></div></div>
+      <div class="fld"><label for="byMemo">メモ（なくても大丈夫）</label><input class="inp" id="byMemo" autocomplete="off" maxlength="200" placeholder="例：店の名前、型番、保証の期限"></div>
+      <div class="btns"><button class="btn btn-ng press" type="button" id="byDel">削除</button><button class="btn btn-main press" type="submit">保存</button></div>
+    </form>
   </section>
 
   <!-- ===== 設定 ===== -->
@@ -630,7 +686,7 @@ window.KK = (function () {
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var cfg = load(LS.cfg, null), data = load(LS.data, null), queue = load(LS.queue, []);
   var busy = false, again = false, lastError = '';
-  var SHEET_LABEL = { expense: '支出', card: 'カード', income: '収入', balance: '残高', asset: '投資' };
+  var SHEET_LABEL = { expense: '支出', card: 'カード', income: '収入', balance: '残高', asset: '投資', buy: '家具・家電' };
 
   function emit(name, detail) { document.dispatchEvent(new CustomEvent(name, { detail: detail })); }
   function uid() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
@@ -665,14 +721,14 @@ window.KK = (function () {
   function view() {
     var d = data ? JSON.parse(JSON.stringify(data)) : null;
     if (!d) return null;
-    d.persons = persons(d);
+    d.persons = persons(d); d.buys = d.buys || [];
     queue.forEach(function (q) {
-      var i;
+      var i, list = q.sheet === 'buy' ? d.buys : d.recent; /* 家具・家電・日用品は別の一覧。貯金や支出の計算（adjust）にも入れない */
       if (q.op === 'fixed') putFixed(d, q.item);
       else if (q.op === 'plan') putPlan(d, q.item);
-      else if (q.op === 'add') { var it = Object.assign({ sheet: q.sheet, created: q.at, pending: true }, q.item, { id: q.id }); d.recent.unshift(it); adjust(d, it, 1); }
-      else if (q.op === 'update') { i = find(d, q.id); if (i >= 0) { adjust(d, d.recent[i], -1); Object.assign(d.recent[i], q.fields, { pending: true }); adjust(d, d.recent[i], 1); } }
-      else if (q.op === 'delete') { i = find(d, q.id); if (i >= 0) { adjust(d, d.recent[i], -1); d.recent.splice(i, 1); } }
+      else if (q.op === 'add') { var it = Object.assign({ sheet: q.sheet, created: q.at, pending: true }, q.item, { id: q.id }); list.unshift(it); adjust(d, it, 1); }
+      else if (q.op === 'update') { i = find(list, q.id); if (i >= 0) { adjust(d, list[i], -1); Object.assign(list[i], q.fields, { pending: true }); adjust(d, list[i], 1); } }
+      else if (q.op === 'delete') { i = find(list, q.id); if (i >= 0) { adjust(d, list[i], -1); list.splice(i, 1); } }
     });
     fixedTotals(d);
     return d;
@@ -709,7 +765,7 @@ window.KK = (function () {
       P.summary.fixedTotal = P.fixed.reduce(function (a, f) { return a + (f.to >= 999 ? (f.amount || 0) * (f.payer === '2人で割る' ? (k === 'me' ? d.fixedShare : 1 - d.fixedShare) : 1) : 0); }, 0);
     });
   }
-  function find(d, id) { for (var i = 0; i < d.recent.length; i++) if (d.recent[i].id === id) return i; return -1; }
+  function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return i; return -1; }
   /* ふたりの合計と、その人の貯金の推計・月ごとの実際を足し引きする（次に読み込んだら正しい値に置き換わる） */
   function adjust(d, it, sign) {
     if (!it || !it.amount) return;
@@ -749,7 +805,7 @@ window.KK = (function () {
         queue = queue.filter(function (q) { return ids.indexOf(q.qid) < 0; });
         save(LS.queue, queue);
         if (res.who && res.who !== me()) { cfg.who = res.who; save(LS.cfg, cfg); }
-        data = { version: res.version, persons: res.persons, joint: res.joint, jointSync: res.jointSync, fixedShare: res.fixedShare, plan: res.plan, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
+        data = { version: res.version, persons: res.persons, joint: res.joint, jointSync: res.jointSync, fixedShare: res.fixedShare, plan: res.plan, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, buys: res.buys, buyBudget: res.buyBudget, at: Date.now() };
         save(LS.data, data); mark();
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
@@ -823,7 +879,7 @@ window.KK = (function () {
     },
     view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, isUrl: isUrl, error: function () { return lastError; }, viaLink: function () { return viaLink; }, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, synced: synced, name: name, status: status,
     cfg: function () { return cfg; },
-    add: function (sheet, item) { var id = uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
+    add: function (sheet, item, id) { id = id || uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
     remove: function (sheet, id) {
       var i = -1; queue.forEach(function (q, k) { if (q.op === 'add' && q.id === id) i = k; });
@@ -2093,7 +2149,7 @@ window.KKselect = (function () {
 
 <!-- Lucian UX/UI Prompt #041 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 -->
 <!-- 変更点：業務ノートで本人好みに移植した版に合わせた。スマホ（767px 以下）だけ画面下に固定し、左のメニューの代わりにする。幅は画面いっぱい、高さ 64px＋端末の下の余白。
-     タブを ホーム・入力・月ごと・設定 の 4 つに。選んでいないタブにも名前（12px）を出す。浮き上がる丸を黒の面に、選んだアイコンを白に。丸はばねで次のタブへ動く。
+     タブを ホーム・入力・月ごと・家具・家電・設定 の 5 つに。選んでいないタブにも名前（12px）を出す。浮き上がる丸を黒の面に、選んだアイコンを白に。丸はばねで次のタブへ動く。
      未送信があるときは「入力」に件数の丸。押すと kk:go、画面の切り替え（kk:view）に合わせて丸が動く。文字 12px・太さ 500/700。 -->
 <style>
 .u041{display:none}
@@ -2122,6 +2178,7 @@ window.KKselect = (function () {
     <li><button class="u041-tab" type="button" data-v="home"><span class="u041-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3.5 9 10 3.5 16.5 9v7a1 1 0 0 1-1 1H12v-4.5H8V17H4.5a1 1 0 0 1-1-1z"/></svg></span><span class="u041-lab">ホーム</span></button></li>
     <li><button class="u041-tab" type="button" data-v="add"><span class="u041-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="3.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></span><span class="u041-lab">入力</span></button></li>
     <li><button class="u041-tab" type="button" data-v="months"><span class="u041-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 16V9M8 16V5M12 16v-5M16 16V7"/></svg></span><span class="u041-lab">月ごと</span></button></li>
+    <li><button class="u041-tab" type="button" data-v="buy"><span class="u041-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 7h11l-.7 8.6a1 1 0 0 1-1 .9H6.2a1 1 0 0 1-1-.9z"/><path d="M7.5 9V6a2.5 2.5 0 0 1 5 0v3"/></svg></span><span class="u041-lab">家具・家電</span></button></li>
     <li><button class="u041-tab" type="button" data-v="set"><span class="u041-ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></span><span class="u041-lab">設定</span></button></li>
   </ul>
 </nav>
@@ -2297,7 +2354,7 @@ var GNQr = (function () {
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* --- 画面の切り替え：メニューの順に合わせて左右からすべる（第3章の手ざわり 2） --- */
-  var ORDER = ['home', 'add', 'months', 'set'], TITLE = { home: 'ホーム', add: '入力', months: '月ごと', set: '設定' }, curView = 'add';
+  var ORDER = ['home', 'add', 'months', 'buy', 'set'], TITLE = { home: 'ホーム', add: '入力', months: '月ごと', buy: '家具・家電・日用品', set: '設定' }, curView = 'add';
   function go(v) {
     if (ORDER.indexOf(v) < 0) v = 'home';
     var from = ORDER.indexOf(curView), to = ORDER.indexOf(v);
@@ -2306,7 +2363,7 @@ var GNQr = (function () {
     el.classList.remove('enter-r', 'enter-l');
     if (from !== to) { void el.offsetWidth; el.classList.add(to > from ? 'enter-r' : 'enter-l'); }
     $('pageTitle').textContent = editing && v === 'add' ? '入力を直す' : TITLE[v];
-    $('addTop').hidden = v === 'add';
+    $('addTop').hidden = v === 'add' || v === 'buy';
     curView = v; document.documentElement.dataset.at = v;
     window.scrollTo(0, 0);
     if (v !== 'add' && editing) resetForm();
@@ -2558,7 +2615,7 @@ var GNQr = (function () {
   ICON.asset = '<svg viewBox="0 0 20 20"><path d="M3.5 14 8 9.5l3 3 5.5-6"/><path d="M12.5 6.5h4v4"/></svg>';
   /* 行を畳んでから消す（第3章の手ざわり 4：その行自体が動いて結果を見せる） */
   window.KKfade = function (id, done) {
-    var li = document.querySelector('#recList li[data-id="' + id + '"]');
+    var li = document.querySelector(':is(#recList,#byRows) li[data-id="' + id + '"]');
     if (!li || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
     li.style.maxHeight = li.offsetHeight + 'px'; void li.offsetWidth; li.classList.add('is-gone');
     setTimeout(done, 400);
@@ -3034,6 +3091,96 @@ var GNQr = (function () {
     document.addEventListener('kk:view', function (e) { if (e.detail !== 'set') shut(); });
   })();
 
+  /* --- 家具・家電・日用品：買ったものの記録と合計。Code.gs の版 11 から ---
+     同じ買い物がカード請求や支出にも入るので、貯金の推計・見込み・月ごとの支出には足さない */
+  (function () {
+    var KIND = ['家具', '家電', '日用品'], ed = null, kind2 = KIND[0], payer2 = '本人', only = '', hot = {};
+    var toast = function (o) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: o })); };
+    var buys = function () { var d = KK.view(); return d ? d.buys : []; };
+    var sum = function (list) { return list.reduce(function (a, b) { return a + (b.amount || 0); }, 0); };
+    var kindOf = function (b) { return KIND.indexOf(b.kind) < 0 ? KIND[2] : b.kind; };
+    function day(v) { var a = String(v || '').split('-'); return a.length < 3 ? '' : (+a[0] === new Date().getFullYear() ? '' : a[0] + '/') + a[1] + '/' + a[2]; }
+    function line(name, v, dot) { return '<li>' + (dot == null ? '' : '<i class="by-dot by-k' + dot + '" aria-hidden="true"></i>') + '<span class="nm">' + esc(name) + '</span><span class="am">' + KK.yen(v) + '円</span></li>'; }
+    function draw(d) {
+      var ok = !!d && KK.synced(11), all = ok ? d.buys : [], total = sum(all), bud = ok && d.buyBudget || 0;
+      if (!ok) shut();
+      $('bySum').hidden = $('byAddF').hidden = $('byListP').hidden = !ok;
+      $('byHint').textContent = ok ? 'ここは記録だけです。貯金の推計や見込み、月ごとの支出には入りません。' : d ? 'この画面を使うには、Apps Script を新しい版（版 11）に入れ直してください。' : '「設定」でスプレッドシートとつなぐと使えます。';
+      KK.count($('byTotal'), total);
+      $('byLeft').hidden = !bud;
+      $('byLeft').classList.toggle('is-over', total > bud);
+      $('byLeft').textContent = total > bud ? '予算 ' + KK.yen(bud) + '円を ' + KK.yen(total - bud) + '円 超えています' : '予算 ' + KK.yen(bud) + '円まで あと ' + KK.yen(bud - total) + '円';
+      var by = KIND.map(function (k) { return sum(all.filter(function (b) { return kindOf(b) === k; })); }), full = Math.max(bud, total) || 1;
+      requestAnimationFrame(function () { [].forEach.call($('byBar').children, function (i, k) { i.style.width = (by[k] / full * 100).toFixed(2) + '%'; }); });
+      $('byKinds').innerHTML = KIND.map(function (k, i) { return line(k, by[i], i); }).join('');
+      $('byWho').innerHTML = all.length ? ['本人', '彼女'].map(function (w) { return line(KK.name(w) + 'が払った分', sum(all.filter(function (b) { return b.payer === w; }))); }).join('') : '';
+      chipRow($('byFilter'), ['すべて'].concat(KIND), only || 'すべて', function (v) { only = v === 'すべて' ? '' : v; draw(KK.view()); });
+      $('byFilter').hidden = !all.length;
+      var list = all.filter(function (b) { return !only || kindOf(b) === only; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
+      $('byEmpty').hidden = !!list.length;
+      $('byEmpty').textContent = only && all.length ? only + 'の記録はまだありません。' : 'まだ記録がありません。「買ったものを足す」から1件目を入れてください。';
+      $('byRows').innerHTML = list.map(function (b) {
+        return '<li data-id="' + esc(b.id) + '"' + (hot[b.id] ? ' class="is-new"' : '') + '><button class="press" type="button"><span class="nm">' + esc(b.name) + '<small>' + esc(kindOf(b) + '・' + day(b.date) + '・' + KK.name(b.payer)) + (b.pending ? '・<span class="pend">未送信</span>' : '') + '</small>' + (b.memo ? '<small>' + esc(b.memo) + '</small>' : '') + '</span><span class="am">' + KK.yen(b.amount) + '<small>円</small></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button></li>';
+      }).join('');
+    }
+    function chips() {
+      chipRow($('byKind'), KIND, kind2, function (v) { kind2 = v; });
+      $('byPayer').innerHTML = ['本人', '彼女'].map(function (w) { return '<button class="ch press" type="button" data-w="' + w + '" aria-pressed="' + (w === payer2) + '">' + esc(KK.name(w)) + '</button>'; }).join('');
+    }
+    function amount2() { var v = $('byAmount').value.normalize('NFKC').replace(/[,\s円]/g, ''); return /^\d{1,8}$/.test(v) ? +v : null; }
+    function swap(show, hide, cls) { hide.hidden = true; show.hidden = false; show.classList.remove('enter-r', 'enter-l'); void show.offsetWidth; show.classList.add(cls); window.scrollTo(0, 0); }
+    function open(b) {
+      ed = b || {};
+      $('byTitle').textContent = b ? '記録を直す' : '買ったものを足す';
+      $('byName').value = b ? b.name : ''; $('byAmount').value = b ? KK.yen(b.amount) : ''; $('byMemo').value = b ? b.memo || '' : '';
+      $('byDate').value = b && b.date || KK.today(0);
+      kind2 = b ? kindOf(b) : only || KIND[0]; payer2 = b ? b.payer : KK.me(); chips();
+      $('byDel').hidden = !b;
+      swap($('byForm'), $('byMain'), 'enter-r');
+      if (!b) $('byName').focus({ preventScroll: true });
+    }
+    function shut() { if (!ed) return; ed = null; swap($('byMain'), $('byForm'), 'enter-l'); }
+    function shake(el, text) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); el.focus(); toast({ text: text, ng: true }); }
+    function flash(id) { hot = {}; hot[id] = 1; setTimeout(function () { hot = {}; }, 1800); }
+    $('byRows').addEventListener('click', function (e) { var li = e.target.closest('li[data-id]'), b = li && buys().filter(function (x) { return x.id === li.dataset.id; })[0]; if (b) open(b); });
+    $('byAdd').addEventListener('click', function () { open(null); });
+    $('byBack').addEventListener('click', shut);
+    KKdate($('byDate'));
+    $('byPayer').addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (!b) return; payer2 = b.dataset.w; chips(); $('byPayer').querySelector('[data-w="' + payer2 + '"]').focus({ preventScroll: true }); });
+    $('byAmount').addEventListener('blur', function () { var v = amount2(); if (v !== null) $('byAmount').value = v.toLocaleString('ja-JP'); });
+    $('byForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!ed) return;
+      var it = { date: $('byDate').value || KK.today(0), name: $('byName').value.trim(), amount: amount2(), kind: kind2, payer: payer2, memo: $('byMemo').value.trim() }, old = ed;
+      if (!it.name) return shake($('byName'), '買ったものの名前を入れてください');
+      if (it.amount === null) return shake($('byAmount'), '金額を数字で入れてください');
+      if (only && only !== it.kind) only = '';
+      var text = it.name + ' ' + KK.yen(it.amount) + '円';
+      shut();
+      if (old.id) {
+        var was = { date: old.date, name: old.name, amount: old.amount, kind: old.kind, payer: old.payer, memo: old.memo || '' };
+        flash(old.id); KK.update('buy', old.id, it);
+        toast({ text: '直しました：' + text, undo: function () { KK.update('buy', old.id, was); }, undoneText: '元に戻しました' });
+      } else {
+        var id = KK.uid(); flash(id); KK.add('buy', it, id);
+        toast({ text: '足しました：' + text, undo: function () { KKfade(id, function () { KK.remove('buy', id); }); }, undoneText: '取り消しました' });
+      }
+    });
+    $('byDel').addEventListener('click', function () {
+      if (!ed || !ed.id) return;
+      var b = ed;
+      document.dispatchEvent(new CustomEvent('kk:confirm-delete', { detail: {
+        text: b.name + ' ' + KK.yen(b.amount) + '円。スプレッドシートでは行を消さず、削除の印を付けます',
+        onOk: function () {
+          shut();
+          setTimeout(function () { KKfade(b.id, function () { KK.remove('buy', b.id); toast({ text: '削除しました：' + b.name, undo: function () { KK.restore('buy', b.id); }, undoneText: '元に戻しました' }); }); }, 350);
+        }
+      } }));
+    });
+    document.addEventListener('kk:data', function (e) { draw(e.detail); });
+    document.addEventListener('kk:view', function (e) { if (e.detail !== 'buy') shut(); });
+  })();
+
   /* --- 画面の明るさ --- */
   (function () {
     var cur = 'auto'; try { cur = localStorage.getItem('kk-theme') || 'auto'; } catch (e) {}
@@ -3054,7 +3201,7 @@ var GNQr = (function () {
   go(KK.cfg() && !(KK.viaLink() && iosTab) ? 'add' : 'set');
   if (KK.cfg()) KK.flush();
   /* 何も入れかけていないか */
-  function idle() { return !amount && !cat && !editing && !$('memoIn').value && !$('cardName').value && !document.querySelector('.u436.is-open,.u431.is-open,.scan.is-open'); }
+  function idle() { return $('byForm').hidden && !amount && !cat && !editing && !$('memoIn').value && !$('cardName').value && !document.querySelector('.u436.is-open,.u431.is-open,.scan.is-open'); }
   /* 閉じずに置いていたアプリに戻ったとき：日付が変わっていれば「今日」を合わせ直し、スマホで 10 分以上たっていれば入力画面から始める */
   var away = 0, day = KK.today(0);
   document.addEventListener('visibilitychange', function () {
