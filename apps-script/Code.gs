@@ -9,12 +9,12 @@
  * ・アプリが書き込むのは「支出ログ」「カード請求」「収入」「残高」の 4 シートだけです
  * ・行は消しません。削除はその行の「削除」にチェックを入れます
  * ・合言葉は「本人」用と「彼女」（パートナー）用の 2 つ。入力はどちらの携帯でも見られます。
- *   どちらの合言葉で来たかで「払う人」を決め、直せるのは自分の入力だけです。
+ *   どちらの携帯からも、ふたりのどちらの分でも入れたり直したりできます。「払う人」が届かなければ、合言葉の持ち主の分にします。
  *   彼女の携帯に本人の貯金の推計・予定・固定費も出すかは、「アプリ連携メモ」シートの「彼女の携帯にも全部出す」（はい／いいえ）で決めます
  * ・このファイルに合言葉や個人の情報は入っていません。合言葉は setup を実行したときに作られ、
  *   このスクリプトのプロパティにだけ保存されます
  */
-var VERSION = 4;
+var VERSION = 5;
 var RECENT_MAX = 40; /* アプリに返す「最近の入力」の件数 */
 
 /* アプリの項目名 → シートの見出し。見出しで列を探すので、列の順番が変わっても動きます */
@@ -123,7 +123,7 @@ function apply_(op, who) {
       if (f === 'id') vals[c] = id;
       else if (f === 'created') vals[c] = new Date();
       else if (f === 'deleted') vals[c] = false;
-      else if (f === 'payer') vals[c] = who; /* 誰の分かは合言葉で決める */
+      else if (f === 'payer') vals[c] = it.payer ? owner_(it.payer) : who; /* 選んだ人の分。なければ合言葉の持ち主 */
       else vals[c] = value_(f, it[f]);
     });
     /* 数式の列（月の自動計算など）には書かない */
@@ -131,12 +131,12 @@ function apply_(op, who) {
     writable.forEach(function (c) { sh.getRange(r, c + 1).setValue(vals[c]); });
     return true;
   }
-  if (!row || owner_(sh.getRange(row, map.payer + 1).getValue()) !== who) throw new Error('notfound'); /* ほかの人の行は直せない */
+  if (!row) throw new Error('notfound');
   if (op.op === 'update' || op.op === 'delete') {
     var fields = op.op === 'delete' ? { deleted: op.deleted !== false } : (op.fields || {});
     Object.keys(fields).forEach(function (f) {
-      if (f === 'payer' || EDITABLE.indexOf(f) < 0 || map[f] === undefined) return;
-      sh.getRange(row, map[f] + 1).setValue(f === 'deleted' ? !!fields[f] : value_(f, fields[f]));
+      if (EDITABLE.indexOf(f) < 0 || map[f] === undefined) return;
+      sh.getRange(row, map[f] + 1).setValue(f === 'deleted' ? !!fields[f] : f === 'payer' ? owner_(fields[f]) : value_(f, fields[f]));
     });
     return true;
   }

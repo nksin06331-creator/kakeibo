@@ -93,6 +93,7 @@ h1,h2,h3{margin:0;line-height:1.3;font-feature-settings:"palt";font-weight:700}
 .panel h2{font-size:16px}
 .sub{color:var(--ink-2)}
 .muted{color:var(--ink-3)}
+#f-who{margin:0 0 20px}
 .main{overflow-x:clip} /* 画面が横からすべるときに、横にはみ出してスクロールできないように */
 /* data-view：person＝ひとりの画面、all＝ふたりの画面、spend＝貯金などを出さない相手の画面 */
 html:not([data-view=person]) :is(#p-month,.only-me),[data-view=person] .only-both,html:not([data-view=all]) .only-all,[data-who=partner] .owner-only{display:none!important}
@@ -329,7 +330,7 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
       <div class="panel" id="p-metric"></div>
       <div class="panel" id="p-month"></div>
       <div class="panel only-all" id="p-all"><h2>ふたりの一覧</h2><table class="tbl tbl-all"><thead><tr id="allHead"></tr></thead><tbody id="allBody"></tbody></table><p class="hint">貯金の推計は、最後に入れた残高に、その後の収入と支出を足し引きした目安です。</p></div>
-      <div class="panel" id="p-rec"><div class="rec-h"><h2>最近の入力</h2><small>自分の入力は押すと直せます</small></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p></div>
+      <div class="panel" id="p-rec"><div class="rec-h"><h2>最近の入力</h2><small id="recHint"></small></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p></div>
       <div class="panel" id="p-fixed"></div>
     </div>
   </section>
@@ -338,6 +339,7 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
   <section class="view" id="v-add" aria-label="入力">
     <div class="panel add-wrap">
       <div class="edit-bar" id="editBar" hidden><span id="editTx">この入力を直しています</span><button class="press" type="button" id="editCancel">やめる</button></div>
+      <div class="fld" id="f-who" hidden><span class="lb">だれの分</span><div class="row" id="whoRow"></div></div>
       <div id="slot-type"></div>
       <div id="slot-amount"></div>
       <div class="fld" id="f-cat"><span class="lb">分類</span><div id="slot-cat"></div></div>
@@ -381,7 +383,7 @@ input[type="date"].inp{flex:1;min-width:140px;width:auto}
       </div>
       <div class="panel owner-only">
         <h2>パートナーの携帯</h2>
-        <p>パートナーも自分の携帯で、同じ家計簿を使えます。ふたりの入力がどちらの携帯にも出て、直せるのは自分の入力だけです。貯金の推計や固定費をパートナーの携帯にも全部出すかは、スプレッドシートの「アプリ連携メモ」で決めます。</p>
+        <p>パートナーも自分の携帯で、同じ家計簿を使えます。ふたりの入力がどちらの携帯にも出ます。入力するときに、だれの分かを選べます。貯金の推計や固定費をパートナーの携帯にも全部出すかは、スプレッドシートの「アプリ連携メモ」で決めます。</p>
         <div class="btns"><button class="btn btn-main press" type="button" id="pqrBtn">パートナーをつなぐ（QR コード）</button></div>
         <div class="qr" id="pqrBox" hidden>
           <div class="qr-img" id="pqrImg"></div>
@@ -453,6 +455,8 @@ window.KK = (function () {
   }
   /* 画面に出す名前。スプレッドシートの「アプリ連携メモ」で決める。まだ読めないときは 自分／パートナー */
   function name(who) { var n = data && data.names; return (n && n[who === '彼女' ? 'partner' : 'me']) || (who === me() ? '自分' : 'パートナー'); }
+  /* 相手の分も入れたり直したりできるか（Code.gs の版 5 から） */
+  function proxy() { return !!(data && data.both && data.version >= 5); }
   function select(v) { chosen = v; try { localStorage.setItem('kk-sel', v); } catch (e) {} mark(); emit('kk:data', view()); }
 
   function view() {
@@ -507,7 +511,7 @@ window.KK = (function () {
         queue = queue.filter(function (q) { return ids.indexOf(q.qid) < 0; });
         save(LS.queue, queue);
         if (res.who && res.who !== me()) { cfg.who = res.who; save(LS.cfg, cfg); }
-        data = { persons: res.persons, joint: res.joint, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
+        data = { version: res.version, persons: res.persons, joint: res.joint, both: res.both, names: res.names, summary: res.summary, months: res.months, fixed: res.fixed, cats: res.cats, recent: res.recent, at: Date.now() };
         save(LS.data, data); mark();
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
@@ -573,7 +577,7 @@ window.KK = (function () {
         if (t < 1) el._kkr = requestAnimationFrame(f);
       })(t0);
     },
-    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, name: name, status: status,
+    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, name: name, status: status,
     cfg: function () { return cfg; },
     add: function (sheet, item) { var id = uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
@@ -1557,7 +1561,7 @@ var GNQr = (function () {
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var type = 'expense', amount = 0, cat = '', editing = null;
+  var type = 'expense', amount = 0, cat = '', editing = null, forWho = '';
   var METHODS = ['現金', '口座振込', '電子マネー・その他'], KINDS = ['給料', '賞与', '臨時収入', 'その他'];
   var method = METHODS[0], kind = KINDS[0], date = KK.today(0);
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -1576,6 +1580,7 @@ var GNQr = (function () {
     curView = v;
     window.scrollTo(0, 0);
     if (v !== 'add' && editing) resetForm();
+    else if (v !== 'add' && forWho) { forWho = ''; saveTx(); }
     document.dispatchEvent(new CustomEvent('kk:view', { detail: v }));
     if (v === 'home') setTimeout(function () { fresh = {}; }, 1800);
   }
@@ -1610,12 +1615,21 @@ var GNQr = (function () {
 
   /* 保存ボタンに、だれの分として入るかを出す（名前がまだ読めないときは「保存」だけ） */
   function saveTx() {
-    var d = KK.view(), named = d && d.names && d.names[KK.side(KK.me())];
-    $('saveBtn').textContent = editing ? '直して保存' : named ? KK.name(KK.me()) + 'の分として保存' : '保存';
+    var d = KK.view(), named = d && d.names && d.names[KK.side(KK.me())], who = payer();
+    $('saveBtn').textContent = named && !(editing && !KK.proxy()) ? KK.name(who) + 'の分として' + (editing ? '直す' : '保存') : editing ? '直して保存' : '保存';
+    $('f-who').hidden = !KK.proxy();
+    $('whoRow').innerHTML = ['本人', '彼女'].map(function (w) { return '<button class="ch press" type="button" data-w="' + w + '" aria-pressed="' + (w === who) + '">' + esc(KK.name(w)) + '</button>'; }).join('');
   }
+  /* だれの分か。最初はこの携帯の持ち主。入力画面を離れたら持ち主に戻す */
+  function payer() { return KK.proxy() && forWho || KK.me(); }
+  $('whoRow').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-w]'); if (!b) return;
+    forWho = b.dataset.w; saveTx();
+    $('whoRow').querySelector('[data-w="' + forWho + '"]').focus({ preventScroll: true });
+  });
   document.addEventListener('kk:data', saveTx);
   function resetForm() {
-    editing = null;
+    editing = null; forWho = '';
     $('editBar').hidden = true; $('delBtn').hidden = true; saveTx();
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: type, lock: false } }));
     document.dispatchEvent(new CustomEvent('kk:set-amount', { detail: 0 }));
@@ -1624,7 +1638,7 @@ var GNQr = (function () {
     setDate(KK.today(0));
   }
   function openEdit(it) {
-    editing = it;
+    editing = it; forWho = it.payer || '本人';
     document.dispatchEvent(new CustomEvent('kk:go', { detail: 'add' }));
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: it.sheet, lock: true } }));
     applyType(it.sheet);
@@ -1640,7 +1654,7 @@ var GNQr = (function () {
   $('editCancel').addEventListener('click', function () { resetForm(); document.dispatchEvent(new CustomEvent('kk:go', { detail: 'home' })); });
 
   function item() {
-    var it = { date: date, amount: amount, payer: KK.me(), memo: $('memoIn').value.trim() };
+    var it = { date: date, amount: amount, payer: payer(), memo: $('memoIn').value.trim() };
     if (type === 'expense') { it.cat = cat; it.method = method; }
     if (type === 'card') it.card = $('cardName').value.trim();
     if (type === 'income') it.kind = kind;
@@ -1651,9 +1665,9 @@ var GNQr = (function () {
     if (!amount) { document.dispatchEvent(new CustomEvent('kk:amount-shake')); return; }
     if (type === 'expense' && !cat) { document.dispatchEvent(new CustomEvent('kk:cat-shake')); return; }
     if (!KK.cfg()) { document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '先に設定でスプレッドシートとつないでください', ng: true } })); return; }
-    var it = item(), t = type, text = label(it, t) + ' ' + amount.toLocaleString('ja-JP') + '円';
+    var it = item(), t = type, text = (it.payer !== KK.me() ? KK.name(it.payer) + 'の' : '') + label(it, t) + ' ' + amount.toLocaleString('ja-JP') + '円';
     if (editing) {
-      var ed = editing, fields = Object.assign({}, it); delete fields.payer;
+      var ed = editing, fields = Object.assign({}, it); if (!KK.proxy()) delete fields.payer;
       KK.update(ed.sheet, ed.id, fields);
       document.dispatchEvent(new CustomEvent('kk:toast', { detail: { text: '直しました：' + text } }));
       resetForm();
@@ -1688,7 +1702,7 @@ var GNQr = (function () {
      入れた実際の残高が、その月の「予定の月末残高」以上なら、上から知らせが弾んで出て、コインが跳ねる --- */
   function goal(it) {
     var d = KK.view(); if (!d) return;
-    var P = d.persons[KK.side(KK.me())], m = P && P.months.filter(function (x) { return x.m === KK.monthKey(it.date); })[0];
+    var P = d.persons[KK.side(it.payer)], m = P && P.months.filter(function (x) { return x.m === KK.monthKey(it.date); })[0];
     if (!m || m.bal == null || it.amount < m.bal) return;
     $('goalTx').textContent = m.m.slice(5).replace(/^0/, '') + '月の予定の月末残高を超えました';
     $('goalSub').textContent = '予定 ' + KK.yen(m.bal) + '円 ／ 実際 ' + KK.yen(it.amount) + '円（+' + KK.yen(it.amount - m.bal) + '円）';
@@ -1725,12 +1739,13 @@ var GNQr = (function () {
   };
   function render(d) {
     var list = $('recList'), who = KK.sel(), rec = d ? d.recent.filter(function (it) { return who === 'both' || (it.payer || '本人') === who; }).slice(0, 20) : [];
+    $('recHint').textContent = KK.proxy() || !(d && d.both) ? '押すと直せます' : '自分の入力は押すと直せます';
     $('recEmpty').hidden = !!rec.length || !d;
     var prev = shownFor === who ? shown : null; shown = {}; shownFor = who;
     list.innerHTML = rec.map(function (it, i) {
       shown[it.id] = 1;
       if (prev && !prev[it.id]) fresh[it.id] = 1;
-      var own = (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance';
+      var own = KK.proxy() || (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance';
       return '<li data-id="' + esc(it.id) + '"' + (fresh[it.id] ? ' class="is-new"' : '') + '>' + (own ? '<button class="press" type="button" data-i="' + i + '">' : '<div class="rec-o">') + '<span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + KK.SHEET_LABEL[it.sheet] + '・' + esc((it.date || '').slice(5).replace('-', '/')) + (who === 'both' ? '・<b class="nm">' + esc(KK.name(it.payer || '本人')) + '</b>' : '') + (it.pending ? '・<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span>' + (own ? '</button>' : '</div>') + '</li>';
     }).join('');
     [].forEach.call(list.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { openEdit(rec[+b.dataset.i]); }); });
