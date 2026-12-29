@@ -1021,6 +1021,17 @@ window.KK = (function () {
   function proxy() { return !!(data && data.both && data.version >= 5); }
   /* 実績とシミュの同期が届いているか（Code.gs の版 6 から）。NISA の入力も同じ版から */
   function synced(v) { return !!(data && data.version >= (v || 6)); }
+  /* 今月のカード請求額が入ったか。入るまでは「クレジットカード以外の支出」、入ったら「今月の支出」と呼ぶ。
+     ふたりの画面では、どちらかの請求が合計に入った時点で「今月の支出」にし、まだの人は wait に入れる */
+  function cardIn(d) {
+    var s = sel(), p = ((d.both && d.both.parts) || []).filter(function (x) { return x.name === 'カード請求'; })[0] || {};
+    var has = function (w) {
+      var P = d.persons[side(w)], m = P && P.months.filter(function (x) { return x.m === d.summary.month; })[0];
+      return (m ? m.card : p[side(w)]) > 0;
+    };
+    var who = s === 'both' ? ['本人', '彼女'] : [s], wait = who.filter(function (w) { return !has(w); });
+    return { name: wait.length < who.length ? '今月の支出' : 'クレジットカード以外の支出', wait: wait.map(name), none: wait.length === who.length };
+  }
   function select(v) { chosen = v; try { localStorage.setItem('kk-sel', v); } catch (e) {} mark(); emit('kk:data', view()); }
 
   function view() {
@@ -1205,7 +1216,7 @@ window.KK = (function () {
         if (t < 1) el._kkr = requestAnimationFrame(f);
       })(t0);
     },
-    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, isUrl: isUrl, error: function () { return lastError; }, viaLink: function () { return viaLink; }, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, select: select, proxy: proxy, synced: synced, name: name, status: status,
+    view: view, flush: flush, connect: connect, disconnect: disconnect, shareLink: shareLink, partnerLink: partnerLink, readLink: readLink, isUrl: isUrl, error: function () { return lastError; }, viaLink: function () { return viaLink; }, canSwitch: canSwitch, me: me, sel: sel, side: side, scope: scope, cardIn: cardIn, select: select, proxy: proxy, synced: synced, name: name, status: status,
     cfg: function () { return cfg; },
     add: function (sheet, item, id) { id = id || uid(); push({ op: 'add', sheet: sheet, id: id, item: item }); return id; },
     update: function (sheet, id, fields) { push({ op: 'update', sheet: sheet, id: id, fields: fields }); },
@@ -1274,10 +1285,10 @@ window.KK = (function () {
 .u098-tb:first-child{padding-left:20px}
 .u098-tb:hover{background:var(--ux-page)}
 .u098-tb[aria-pressed="true"]{background:var(--ux-accent-soft)}
-.u098-tb small{font-size:12px;color:var(--ux-ink-2);white-space:nowrap}
-.u098-tb b{font-size:16px;font-weight:700;color:var(--ux-ink);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.u098-tb small{font-size:12px;line-height:18px;color:var(--ux-ink-2);word-break:keep-all}
+.u098-tb b{margin-top:auto;font-size:16px;font-weight:700;color:var(--ux-ink);font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
 .u098-tb b::after{content:"円";margin-left:1px;font-size:12px;font-weight:500}
-@media(max-width:359px){.u098-tb{padding-left:8px}.u098-tb:first-child{padding-left:12px}.u098-tb b{font-size:14px}}
+@media(max-width:359px){.u098-tb{padding-left:8px}.u098-tb:first-child{padding-left:12px}.u098-tb b{font-size:14px}}@media(max-width:379px){.u098-tb small{font-size:11px;letter-spacing:-.02em}}
 @media(min-width:768px){.u098-tb{padding:16px 8px 16px 20px}.u098-tb b{font-size:20px}}
 .u098-tb:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-4px;border-radius:16px}
 </style>
@@ -1377,7 +1388,7 @@ window.KK = (function () {
   }
   /* 選んだ月の金額 */
   function read(m) {
-    var i = at0(m), x = m.ms[i], n = m.v.length - 1, tag = m.tag ? m.tag(i) : '', el = rd.querySelector('.mo i'), t = x.slice(0, 4) + '年' + (+x.slice(5)) + '月' + m.unit;
+    var i = at0(m), x = m.ms[i], n = m.v.length - 1, tag = m.tag ? m.tag(i) : '', el = rd.querySelector('.mo i'), t = x.slice(0, 4) + '年' + (+x.slice(5)) + '月' + (i === m.head && m.unitNow || m.unit);
     rd.querySelector('.mo span').textContent = t;
     el.hidden = !tag; el.textContent = tag; el.classList.toggle('is-real', tag !== '' && tag !== '見込み' && tag !== '予定');
     rd.querySelector('.am b').textContent = txt(m.v[i]).slice(0, -1);
@@ -1452,7 +1463,7 @@ window.KK = (function () {
   }
   function step(v, i) { if (!i) return 'グラフの最初の月'; var g = Math.round(v[i] - v[i - 1]); return '前の月から ' + (g > 0 ? '+' : g < 0 ? '−' : '±') + KK.yen(Math.abs(g)) + '円'; }
   function build(d) {
-    var sc = KK.scope(), who = KK.sel(), P = sc === 'person' ? d.persons[KK.side(who)] : sc === 'all' ? sum(d) : null, cur = d.summary.month;
+    var sc = KK.scope(), who = KK.sel(), P = sc === 'person' ? d.persons[KK.side(who)] : sc === 'all' ? sum(d) : null, cur = d.summary.month, card = KK.cardIn(d);
     var nm = who === 'both' ? 'ふたり' : KK.name(who);
     if (!P) {
       /* 貯金などが届いていない画面：支出だけ */
@@ -1461,7 +1472,7 @@ window.KK = (function () {
       var one = function (w) { return [KK.name(w), function (m) { return m[KK.side(w)]; }]; };
       M = (who === 'both' ? [['ふたり', function (m) { return m.me + m.partner; }], one('本人'), one('彼女')] : [one(who)]).map(function (x) {
         var v = bs.slice(0, bi + 1).map(x[1]);
-        return { tab: x[0], title: x[0] + 'の今月の支出（' + cur + '）', value: v[v.length - 1] || 0, badge: null, cap: bi > 0 ? '先月 ' + KK.yen(v[bi - 1]) + '円' : 'カード請求と家計簿の合計', v: v.length ? v : [0], ms: v.length ? bs.slice(0, bi + 1).map(function (m) { return m.m; }) : [cur], head: Math.max(0, bi), unit: 'の支出', sub: function (i) { return step(v, i); }, note: 'なぞると、月ごとの金額が見られます' };
+        return { tab: x[0], title: x[0] + 'の' + card.name + '（' + cur + '）', value: v[v.length - 1] || 0, badge: null, cap: bi > 0 ? '先月 ' + KK.yen(v[bi - 1]) + '円' : 'カード請求と家計簿の合計', v: v.length ? v : [0], ms: v.length ? bs.slice(0, bi + 1).map(function (m) { return m.m; }) : [cur], head: Math.max(0, bi), unit: 'の支出', unitNow: card.none ? 'のカード以外の支出' : '', sub: function (i) { return step(v, i); }, note: 'なぞると、月ごとの金額が見られます' };
       });
     } else {
       var s = P.summary, ms = P.months, ci = -1;
@@ -1474,15 +1485,15 @@ window.KK = (function () {
           cap: sc === 'all' ? '最後に入れた実際の残高から' : s.lastBalanceDate ? s.lastBalanceDate.slice(5).replace('-', '/') + ' の実際の残高から' : '実際の残高がまだありません', v: ends, ms: ms.map(function (m) { return m.m; }), head: ci, unit: '末',
           tag: function (i) { return !P.sync ? '予定' : i < ci && P.sync[i].real ? '一部実績' : '見込み'; }, sub: function (i) { return step(ends, i); },
           note: P.sync ? '月末残高の見込み。NISA・個別株は別' : '線は予定の月末残高' },
-        { tab: NAMES[1], title: nm + 'の今月の支出（' + cur + '）', value: now.total || 0, badge: null, cap: '予定 ' + KK.yen(now.plan) + '円', v: past.map(function (m) { return m.total || 0; }), ms: lab, head: ci, unit: 'の支出',
-          sub: function (i) { return '予定 ' + KK.yen(past[i].plan) + '円'; }, note: 'カード請求と家計簿の合計' },
+        { tab: card.name, title: nm + 'の' + card.name + '（' + cur + '）', value: now.total || 0, badge: null, cap: '予定 ' + KK.yen(now.plan) + '円', v: past.map(function (m) { return m.total || 0; }), ms: lab, head: ci, unit: 'の支出', unitNow: card.none ? 'のカード以外の支出' : '',
+          sub: function (i) { return '予定 ' + KK.yen(past[i].plan) + '円'; }, note: 'カード請求と家計簿の合計' + (card.none ? '。今月のカードはまだ' : '') },
         { tab: NAMES[2], title: nm + 'の予定との差（' + cur + '）', value: now.total ? (now.plan || 0) - now.total : now.plan || 0, badge: null, cap: now.total ? (now.plan - now.total >= 0 ? '予定より少なく使えています' : '予定を超えています') : 'まだ今月の入力がありません',
           v: past.map(function (m) { return m.total ? (m.plan || 0) - m.total : 0; }), ms: lab, head: ci, unit: 'の差',
           sub: function (i) { var m = past[i]; return !m.total ? 'この月は入力がありません' : m.plan - m.total >= 0 ? '予定より少なく使えました' : '予定を超えました'; }, note: 'プラスは、予定より少なく使えた分' }
       ];
     }
     tabs.hidden = M.length < 2;
-    tb.forEach(function (b, i) { b.hidden = !M[i]; if (!M[i]) return; b.querySelector('small').textContent = M[i].tab; KK.count(b.querySelector('b'), M[i].value); });
+    tb.forEach(function (b, i) { b.hidden = !M[i]; if (!M[i]) return; var sm = b.querySelector('small'), cut = M[i].tab.indexOf('以外'); sm.textContent = M[i].tab; if (cut > 0) { sm.firstChild.splitText(cut); sm.insertBefore(document.createElement('wbr'), sm.lastChild); } KK.count(b.querySelector('b'), M[i].value); });
     at.textContent = d.at ? new Date(d.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + ' に更新' : '';
   }
   document.addEventListener('kk:data', function (e) {
@@ -1612,6 +1623,8 @@ document.addEventListener('kk:data',e=>{root.hidden=!e.detail;if(e.detail)draw(e
     /* 毎月の固定費か、今月の支出の内訳か。上の数字で「今月の支出」を選んだときと、ひとりの画面でないときは内訳 */
     var parts = P && document.documentElement.dataset.home !== 'use' ? null : ((d.both && d.both.parts) || []).map(function (p) { return { name: p.name, amount: (who === '彼女' ? 0 : p.me || 0) + (who === '本人' ? 0 : p.partner || 0) }; });
     if (parts && !d.both && P) { var mm = P.months.filter(function (m) { return m.m === d.summary.month; })[0] || {}; parts = [{ name: 'カード請求', amount: mm.card || 0 }, { name: '家計簿に入れた支出', amount: mm.spend || 0, plain: true }]; }
+    var card = KK.cardIn(d);
+    root.querySelector('#useNote').textContent = card.none ? 'カードの請求額はまだ入っていません。入れると、名前が「今月の支出」に変わります。' : 'カード請求と、家計簿の分類ごとの合計です。' + (card.wait.length ? card.wait[0] + 'のカード請求はまだ入っていません。' : '');
     root.querySelector('#useNote').hidden = !parts; root.querySelector('#fxNote').hidden = !!parts; root.querySelector('#fxGo').hidden = !!parts;
     root.querySelector('#u472-t').textContent = nm + (parts ? 'の支出の内訳' : 'の毎月の固定費');
     /* 終わった固定費は出さない。終わる月がある分は一覧だけに出し、合計と帯には入れない */
@@ -3050,11 +3063,11 @@ var GNQr = (function () {
     var only = window.KKuse || '', use = !!only || document.documentElement.dataset.home === 'use', lim = window.matchMedia('(min-width:1100px)').matches ? 10 : 5;
     full.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
     var hit = !use ? full : full.filter(function (it) { return (it.sheet === 'expense' || it.sheet === 'card') && KK.monthKey(it.date) === d.summary.month && (!only || (it.sheet === 'card' ? 'カード請求' : it.cat || 'その他') === only); });
-    $('recH').textContent = use ? '今月の支出の入力' : '入力の一覧';
+    $('recH').textContent = use ? (d && KK.cardIn(d).none ? 'カード以外の支出' : '今月の支出') + 'の入力' : '入力の一覧';
     $('recSum').hidden = !d; if (d) recSum(d, who, use, hit);
     $('recOff').hidden = !only; $('recOff').textContent = only + 'だけ'; $('recOff').setAttribute('aria-label', only + 'だけにしているのをやめる');
     $('recHint').hidden = !!only;
-    $('recEmpty').textContent = use ? '今月の支出の入力はまだありません。' : 'まだ入力がありません。右上の「入力」から1件目を入れてください。';
+    $('recEmpty').textContent = use ? '今月の入力はまだありません。' : 'まだ入力がありません。右上の「入力」から1件目を入れてください。';
     $('recHint').textContent = KK.proxy() || !(d && d.both) ? '押すと直せます' : '自分の入力は押すと直せます';
     var prev = shownFor === who ? shown : null; shown = {}; shownFor = who;
     full.forEach(function (it) { shown[it.id] = 1; if (prev && !prev[it.id]) fresh[it.id] = 1; });
@@ -3110,7 +3123,7 @@ var GNQr = (function () {
       ['貯金の推計', a.summary.estimate, b.summary.estimate],
       ['最後に入れた残高', a.summary.lastBalance, b.summary.lastBalance],
       ['今月末の予定残高', ma.bal, mb.bal, j],
-      ['今月の支出', ma.total || 0, mb.total || 0],
+      [KK.cardIn(d).name, ma.total || 0, mb.total || 0],
       ['今月の予定', ma.plan, mb.plan],
       ['予定との差', rest(ma), rest(mb)],
       ['毎月の固定費', a.summary.fixedTotal, b.summary.fixedTotal]
