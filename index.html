@@ -127,7 +127,27 @@ html:not([data-home=save]) .u098-rd .am{font-size:28px;line-height:40px}
 .off{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px -8px -8px auto;padding:0 12px;border:0;border-radius:999px;background:var(--acc-soft);color:var(--acc);font-size:12px;font-weight:700;white-space:nowrap}
 .off::after{content:"";width:12px;height:12px;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
 .rec{margin:12px -20px -12px;padding:0 8px 8px;list-style:none}
-.rec li{overflow:hidden}
+.rec li{position:relative;overflow:hidden}
+.rec .rec-d{padding:12px 12px 0;font-size:12px;font-weight:700;color:var(--ink-2)}
+.rec .rec-d:first-child{padding-top:4px}
+.rec-s{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);font-variant-numeric:tabular-nums}
+.rec-s small{display:block;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.rec-s b{font-size:14px;white-space:nowrap}
+.rec-s i{margin-left:1px;font-size:12px;font-style:normal;font-weight:400}
+.rec-s .up{color:var(--green)}.rec-s .dn{color:var(--red)}
+/* 直している行：左に青い線 */
+.rec li.is-sel button{background:var(--acc-soft)}
+.rec li.is-sel::before{content:"";position:absolute;z-index:1;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--acc)}
+/* PC のホームで行を押したとき：一覧は同じ場所に残し、左の列に直す欄を出す */
+@media(min-width:1100px){
+  [data-side] .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:24px;align-items:start}
+  [data-side] :is(.top,.who){grid-column:1/-1}
+  [data-side] #v-add{grid-column:1;grid-row:3;position:sticky;top:24px}
+  [data-side] #v-add .add-wrap{max-width:none}
+  [data-side] #v-home{grid-column:2;grid-row:3;animation:none}
+  [data-side] .home-grid{display:block}
+  [data-side] .home-grid>.panel:not(#p-rec){display:none!important}
+}
 .rec :is(button,.rec-o){display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px;border:0;border-radius:12px;background:none;text-align:left}
 .rec button:hover{background:var(--bg)}
 .rec .tg{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:var(--surface-2);color:var(--ink-2)}
@@ -149,6 +169,12 @@ html:not([data-home=save]) .u098-rd .am{font-size:28px;line-height:40px}
 .rec li.is-gone{animation:recOut .42s var(--soft) both}
 @keyframes recOut{to{opacity:0;transform:translateX(40px);max-height:0;margin:0}}
 .empty{padding:16px 0 0;color:var(--ink-2)}
+
+/* 読み込み中の灰色の行 */
+[data-none] .home-grid{display:none}
+.sk{display:block;height:44px;margin-top:12px;border-radius:12px;background:var(--surface-2);animation:sk 1.2s ease-in-out infinite alternate}
+.sk-n{width:60%}.sk-g{height:176px}
+@keyframes sk{to{opacity:.45}}
 
 /* 月ごと（自作：表の配置） */
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;line-height:1.4}
@@ -347,7 +373,25 @@ html:not([data-home=save]) .u098-rd .am{font-size:28px;line-height:40px}
 /* 貯金の目標（自作：目標ごとの面。帯は今の額、縦の印は期限の月の見込み） */
 .gl-g{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 @media(min-width:900px){.gl-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}}
-.gl{display:block;width:100%;padding:20px;border:0;border-radius:20px;background:var(--surface);box-shadow:var(--sh-1);text-align:left}
+.gl{padding:20px;border-radius:20px;background:var(--surface);box-shadow:var(--sh-1)}
+.gl-o{display:block;width:calc(100% + 16px);margin:-8px;padding:8px;border:0;border-radius:16px;background:none;text-align:left}
+.gl-o.press:active{transform:scale(.98)}
+.gl-t{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.gl-t p{margin:0;font-variant-numeric:tabular-nums}
+.gl-r span{display:block;color:var(--ink-2)}
+.gl-r span b{color:var(--ink)}
+.gl-r strong{font-size:20px;line-height:1.5}
+.gl-r .up{color:var(--green)}
+.gl-c{min-height:38px;font-size:12px;color:var(--ink-2)}
+/* つまみ：白い丸に青い縁。押す所は高さ 44px */
+.gl-t input{display:block;width:100%;height:44px;margin:4px 0;background:none;-webkit-appearance:none;appearance:none;touch-action:pan-y;cursor:grab}
+.gl-t input:active{cursor:grabbing}
+.gl-t input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(var(--acc),var(--acc)) 0/var(--v,0%) 100% no-repeat var(--surface-2)}
+.gl-t input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(var(--acc),var(--acc)) 0/var(--v,0%) 100% no-repeat var(--surface-2)}
+.gl-t input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border:3px solid var(--acc);border-radius:50%;background:var(--surface);box-shadow:var(--sh-2);transition:transform .4s var(--spring)}
+.gl-t input::-moz-range-thumb{box-sizing:border-box;width:32px;height:32px;border:3px solid var(--acc);border-radius:50%;background:var(--surface);box-shadow:var(--sh-2)}
+.gl-t input:active::-webkit-slider-thumb{transform:scale(1.15)}
+.gl-t input:focus-visible{border-radius:12px}
 .gl.is-gone{animation:recOut .42s var(--soft) both}
 .gl.is-new{animation:recIn .7s var(--spring) both}
 .gl-h{display:flex;align-items:center;gap:8px}
@@ -609,6 +653,7 @@ html:not([data-home=save]) .u098-rd .am{font-size:28px;line-height:40px}
 
   <!-- ===== ホーム ===== -->
   <section class="view" id="v-home" aria-label="ホーム">
+    <div class="panel" id="p-wait" hidden><h2 id="waH"></h2><p class="hint" id="waTx"></p><div id="waSk" aria-hidden="true"><i class="sk sk-n"></i><i class="sk sk-g"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i></div><button class="u472-go press" type="button" id="waGo"></button></div>
     <div class="home-grid">
       <div class="panel" id="p-metric"></div>
       <div class="panel" id="p-sync" hidden>
@@ -620,7 +665,7 @@ html:not([data-home=save]) .u098-rd .am{font-size:28px;line-height:40px}
       </div>
       <div class="panel" id="p-month"></div>
       <div class="panel only-all" id="p-all"><h2>ふたりの一覧</h2><table class="tbl tbl-all"><thead><tr id="allHead"></tr></thead><tbody id="allBody"></tbody></table><p class="hint">貯金の推計は、最後に入れた残高に、その後の収入と支出を足し引きした目安です。</p></div>
-      <div class="panel" id="p-rec"><div class="rec-h"><h2 id="recH">最近の入力</h2><small id="recHint"></small><button class="off press" type="button" id="recOff" hidden></button></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p><button class="u472-go press" type="button" id="recMore" hidden></button></div>
+      <div class="panel" id="p-rec"><div class="rec-h"><h2 id="recH">入力の一覧</h2><small id="recHint"></small><button class="off press" type="button" id="recOff" hidden></button></div><div class="rec-s" id="recSum" hidden></div><ul class="rec" id="recList"></ul><p class="empty" id="recEmpty" hidden>まだ入力がありません。右上の「入力」から1件目を入れてください。</p><button class="u472-go press" type="button" id="recMore" hidden></button></div>
       <div class="panel" id="p-fixed"></div>
     </div>
   </section>
@@ -1093,7 +1138,7 @@ window.KK = (function () {
         lastError = Object.keys(failed).length ? '保存できなかった入力があります（' + failed[Object.keys(failed)[0]] + '）' : '';
         if (lastError) emit('kk:toast', { text: lastError, ng: true });
       })
-      .catch(function (e) { lastError = String(e.message || e); })
+      .catch(function (e) { lastError = e instanceof TypeError ? '通信できませんでした。電波を確かめてください' : String(e.message || e); })
       .then(function () { busy = false; status(); emit('kk:data', view()); if (again) { again = false; flush(); } });
   }
   function status() {
@@ -1438,7 +1483,7 @@ window.KK = (function () {
     }
     tabs.hidden = M.length < 2;
     tb.forEach(function (b, i) { b.hidden = !M[i]; if (!M[i]) return; b.querySelector('small').textContent = M[i].tab; KK.count(b.querySelector('b'), M[i].value); });
-    at.textContent = d.at ? '' : '';
+    at.textContent = d.at ? new Date(d.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + ' に更新' : '';
   }
   document.addEventListener('kk:data', function (e) {
     var d = e.detail;
@@ -2665,6 +2710,7 @@ var GNQr = (function () {
   var ORDER = ['home', 'add', 'months', 'more', 'ev', 'gl', 'rv', 'buy', 'set'], SUB = ['ev', 'gl', 'rv', 'buy'], TITLE = { home: 'ホーム', add: '入力', months: '月ごと', more: 'そのほか', ev: '大きな予定', gl: '貯金の目標', rv: '1年のふり返り', buy: '家具・家電・日用品', set: '設定' }, curView = 'add';
   function go(v) {
     if (ORDER.indexOf(v) < 0) v = 'home';
+    if (side) { if (v === 'add') resetForm(); sideShut(); }
     var from = ORDER.indexOf(curView), to = ORDER.indexOf(v);
     ORDER.forEach(function (x) { $('v-' + x).classList.toggle('is-on', x === v); });
     var el = $('v-' + v);
@@ -2677,7 +2723,7 @@ var GNQr = (function () {
     if (v !== 'add' && editing) resetForm();
     else if (v !== 'add' && forWho) { forWho = ''; saveTx(); dateSet = false; autoDate(); }
     document.dispatchEvent(new CustomEvent('kk:view', { detail: v }));
-    if (v === 'home') setTimeout(function () { fresh = {}; }, 1800);
+    if (v === 'home') { recs(KK.view()); setTimeout(function () { fresh = {}; }, 1800); }
     if (v === 'add') { pad(!editing); amountFocus(); } else padShow();
   }
   /* 金額のボタンを出す・しまう（スマホだけ）。メモやカード名を打つ間はしまい、金額を押すと戻る */
@@ -2841,9 +2887,19 @@ var GNQr = (function () {
     try { setMethod(localStorage.getItem('kk-method') || METHODS[0]); } catch (e) {}
     dateSet = false; setDate(quick(0).v);
   }
+  var wide = window.matchMedia('(min-width: 1100px)'), side = false;
+  function sideShut() { if (!side) return; side = false; document.documentElement.removeAttribute('data-side'); if (curView !== 'add') $('v-add').classList.remove('is-on'); }
+  wide.addEventListener('change', function () { if (side && !wide.matches) { resetForm(); go('home'); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side && !e.defaultPrevented && !document.querySelector('.is-open')) $('editCancel').click(); });
   function openEdit(it) {
+    var beside = wide.matches && curView === 'home';
     editing = it; forWho = it.payer || '本人'; nisaPick = it.sheet === 'card' ? (it.nisa ? 'はい' : 'いいえ') : ''; if (it.sheet === 'asset') pot = it.kind;
-    document.dispatchEvent(new CustomEvent('kk:go', { detail: 'add' }));
+    if (beside) {
+      var va = $('v-add'); side = true; document.documentElement.setAttribute('data-side', '');
+      va.classList.remove('enter-r', 'enter-l'); va.classList.add('is-on'); void va.offsetWidth; va.classList.add('enter-l');
+      recs(KK.view());
+      var on = $('recList').querySelector('.is-sel button'); if (on) on.focus({ preventScroll: true });
+    } else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'add' }));
     document.dispatchEvent(new CustomEvent('kk:set-type', { detail: { type: it.sheet === 'asset' ? 'balance' : it.sheet, lock: true } }));
     applyType(it.sheet);
     document.dispatchEvent(new CustomEvent('kk:type', { detail: it.sheet }));
@@ -2937,7 +2993,21 @@ var GNQr = (function () {
     })(i);
   }
 
-  /* --- 最近の入力・カード名の候補・月ごと --- */
+  /* --- まだ何も届いていないとき：読み込み中は行の形の灰色、つながらないときは理由とボタン --- */
+  function noTx() { return !KK.cfg() ? '「設定」でスプレッドシートとつなぐと使えます。' : KK.error() ? 'つながりません：' + KK.error() : '読み込んでいます'; }
+  function wait() {
+    var none = !KK.view(), busy = KK.cfg() && !KK.error(), h = document.documentElement;
+    h.toggleAttribute('data-none', none); $('p-wait').hidden = !none;
+    if (!none) return;
+    $('p-wait').setAttribute('aria-busy', String(!!busy)); $('waSk').hidden = !busy; $('waGo').hidden = !!busy;
+    $('waH').textContent = busy ? '読み込んでいます' : KK.cfg() ? 'つながりません' : 'まだつながっていません';
+    $('waTx').textContent = busy ? '' : KK.cfg() ? KK.error() : 'スプレッドシートとつなぐと、ここに貯金と支出が出ます。';
+    $('waGo').textContent = KK.cfg() ? 'もう一度読み込む' : '設定を開く';
+  }
+  $('waGo').addEventListener('click', function () { if (KK.cfg()) KK.flush(); else document.dispatchEvent(new CustomEvent('kk:go', { detail: 'set' })); });
+  document.addEventListener('kk:data', wait); document.addEventListener('kk:status', wait);
+
+  /* --- 入力の一覧・カード名の候補・月ごと --- */
   var openM = '', year = null, shown = null, shownFor = '', what = '支出', fresh = {};
   var ICON = {
     expense: '<svg viewBox="0 0 20 20"><rect x="3" y="5.5" width="14" height="10" rx="2.5"/><path d="M13 10.5h1.5M3 8.5h14"/></svg>',
@@ -2961,24 +3031,42 @@ var GNQr = (function () {
     outlook(d);
     months(d);
   }
+  var WD = '日月火水木金土';
+  function dayTx(v) { var a = String(v || '').split('-'); return v === KK.today(0) ? '今日' : v === KK.today(-1) ? '昨日' : a.length < 3 ? '日付なし' : (a[0] === KK.today(0).slice(0, 4) ? '' : a[0] + '年') + +a[1] + '月' + +a[2] + '日（' + WD[new Date(+a[0], a[1] - 1, +a[2]).getDay()] + '）'; }
+  /* 一覧のすぐ上に出す、今月の合計。最近の 40 件に入らない分もあるので、月ごとの合計（stats）が届いていればそちらを使う */
+  function recSum(d, who, use, hit) {
+    var el = $('recSum'), cur = d.summary.month, out = 0, inc = 0, n = 0;
+    var add = function (sheet, amount, c) { if (sheet === 'income') { if (!use) { inc += amount; n += c; } } else if (sheet === 'expense' || sheet === 'card') { out += amount; n += c; } };
+    if (use) hit.forEach(function (it) { add(it.sheet, it.amount || 0, 1); });
+    else if (KK.synced(12) && d.stats) d.stats.forEach(function (x) { if (x.m === cur && (who === 'both' || x.who === who)) add(x.sheet, x.amount, x.n); });
+    else d.recent.forEach(function (it) { if (KK.monthKey(it.date) === cur && (who === 'both' || (it.payer || '本人') === who)) add(it.sheet, it.amount || 0, 1); });
+    var gap = inc - out, m = +cur.slice(5) + '月', cell = function (k, v, c) { return '<span><small>' + k + '</small><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></span>'; };
+    el.hidden = use && !hit.length;
+    el.innerHTML = cell(use ? '件数' : m + 'の件数', n + '<i>件</i>') + (use || KK.scope() === 'spend' ? cell('支出の合計', KK.yen(out) + '<i>円</i>') : cell('収入', KK.yen(inc) + '<i>円</i>') + cell('支出', KK.yen(out) + '<i>円</i>') + cell('差し引き', (gap < 0 ? '−' : gap ? '+' : '') + KK.yen(Math.abs(gap)) + '<i>円</i>', gap < 0 ? 'dn' : gap ? 'up' : ''));
+  }
   function recs(d) {
     var list = $('recList'), who = KK.sel(), full = d ? d.recent.filter(function (it) { return who === 'both' || (it.payer || '本人') === who; }) : [];
     /* 上の数字で「今月の支出」を選んでいるときは、今月の支出だけ。内訳の行を選んでいれば、その分類だけ */
     var only = window.KKuse || '', use = !!only || document.documentElement.dataset.home === 'use', lim = window.matchMedia('(min-width:1100px)').matches ? 10 : 5;
-    var hit = !use ? full.slice(0, 20) : full.filter(function (it) { return (it.sheet === 'expense' || it.sheet === 'card') && KK.monthKey(it.date) === d.summary.month && (!only || (it.sheet === 'card' ? 'カード請求' : it.cat || 'その他') === only); });
-    var rec = recAll || only ? hit : hit.slice(0, lim);
-    $('recH').textContent = use ? '今月の支出の入力' : '最近の入力';
+    full.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
+    var hit = !use ? full : full.filter(function (it) { return (it.sheet === 'expense' || it.sheet === 'card') && KK.monthKey(it.date) === d.summary.month && (!only || (it.sheet === 'card' ? 'カード請求' : it.cat || 'その他') === only); });
+    $('recH').textContent = use ? '今月の支出の入力' : '入力の一覧';
+    $('recSum').hidden = !d; if (d) recSum(d, who, use, hit);
     $('recOff').hidden = !only; $('recOff').textContent = only + 'だけ'; $('recOff').setAttribute('aria-label', only + 'だけにしているのをやめる');
     $('recHint').hidden = !!only;
-    $('recMore').hidden = !!only || hit.length <= lim; $('recMore').textContent = recAll ? '閉じる' : 'あと ' + (hit.length - lim) + '件を見る';
     $('recEmpty').textContent = use ? '今月の支出の入力はまだありません。' : 'まだ入力がありません。右上の「入力」から1件目を入れてください。';
     $('recHint').textContent = KK.proxy() || !(d && d.both) ? '押すと直せます' : '自分の入力は押すと直せます';
-    $('recEmpty').hidden = !!rec.length || !d;
     var prev = shownFor === who ? shown : null; shown = {}; shownFor = who;
     full.forEach(function (it) { shown[it.id] = 1; if (prev && !prev[it.id]) fresh[it.id] = 1; });
+    /* いま入れた物が前の日付で、短い一覧に入らないときは、全部出して見えるようにする */
+    if (hit.slice(lim).some(function (it) { return fresh[it.id] && Date.now() - it.created < 60000; })) recAll = true;
+    var rec = recAll || only ? hit : hit.slice(0, lim), day = null;
+    $('recEmpty').hidden = !!rec.length || !d;
+    $('recMore').hidden = !!only || hit.length <= lim; $('recMore').textContent = recAll ? '閉じる' : 'あと ' + (hit.length - lim) + '件を見る';
     list.innerHTML = rec.map(function (it, i) {
       var own = KK.proxy() || (it.payer || '本人') === KK.me(), plus = it.sheet === 'income', bal = it.sheet === 'balance' || it.sheet === 'asset';
-      return '<li data-id="' + esc(it.id) + '"' + (fresh[it.id] ? ' class="is-new"' : '') + '>' + (own ? '<button class="press" type="button" data-i="' + i + '">' : '<div class="rec-o">') + '<span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + md(it.date) + '　' + KK.SHEET_LABEL[it.sheet] + (who === 'both' ? '　<b class="nm">' + esc(KK.name(it.payer || '本人')) + '</b>' : '') + (it.pending ? '　<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span>' + (own ? '</button>' : '</div>') + '</li>';
+      var head = it.date === day ? '' : '<li class="rec-d">' + dayTx(it.date) + '</li>', cls = (fresh[it.id] ? 'is-new ' : '') + (editing && editing.id === it.id ? 'is-sel' : ''); day = it.date;
+      return head + '<li data-id="' + esc(it.id) + '"' + (cls ? ' class="' + cls.trim() + '"' : '') + '>' + (own ? '<button class="press" type="button" data-i="' + i + '">' : '<div class="rec-o">') + '<span class="tg t-' + it.sheet + '" aria-hidden="true">' + ICON[it.sheet] + '</span><span class="md"><b>' + esc(label(it, it.sheet)) + (it.memo ? '　' + esc(it.memo) : '') + '</b><small>' + esc(it.sheet === 'expense' && it.method || KK.SHEET_LABEL[it.sheet]) + (who === 'both' ? '　<b class="nm">' + esc(KK.name(it.payer || '本人')) + '</b>' : '') + (it.pending ? '　<span class="pend">未送信</span>' : '') + '</small></span><span class="am' + (plus ? ' plus' : '') + '">' + (plus ? '+' : bal ? '' : '−') + KK.yen(it.amount) + '<small>円</small></span>' + (own ? '</button>' : '</div>') + '</li>';
     }).join('');
     [].forEach.call(list.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { openEdit(rec[+b.dataset.i]); }); });
     var cards = {}; full.slice(0, 20).forEach(function (it) { if (it.card) cards[it.card] = 1; });
@@ -3044,7 +3132,7 @@ var GNQr = (function () {
     $('meH').textContent = saving ? '月末残高の見込み' : '月ごとの予定と実際';
     $('meHint').textContent = saving ? '実績がある分は実績、ない分はシミュの見込みで計算。NISA と個別株は入っていません。' : '月を押すと内訳が開きます。予定はシミュの額、実際はカード請求と家計簿の合計です。';
     $('monthHead').innerHTML = (saving && !both ? ['月', 'シミュ', '見込み', '差'] : both ? ['月', KK.name('本人'), KK.name('彼女'), '合計'] : ['月', '予定', '実際', '差']).map(function (x) { return '<th scope="col">' + esc(x) + '</th>'; }).join('');
-    if (!d) { body.innerHTML = '<tr><td colspan="4" class="muted">つながると、ここに月ごとの表が出ます。</td></tr>'; yr.innerHTML = ''; return; }
+    if (!d) { body.innerHTML = '<tr><td colspan="4" class="muted">' + esc(noTx()) + '</td></tr>'; yr.innerHTML = ''; return; }
     var years = []; list.forEach(function (m) { var y = m.m.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
     if (!year || years.indexOf(year) < 0) year = (d.summary.month || '').slice(0, 4) || years[0];
     yr.innerHTML = years.map(function (y) { return '<button class="ch press" type="button" aria-pressed="' + (y === year) + '">' + y + '年</button>'; }).join('');
@@ -3547,7 +3635,7 @@ var GNQr = (function () {
       var ok = !!d && KK.synced(11), all = ok ? d.buys : [], total = sum(all), bud = ok && d.buyBudget || 0;
       if (!ok) shut();
       $('bySum').hidden = $('byAddF').hidden = $('byListP').hidden = !ok;
-      $('byHint').textContent = ok ? 'ここは記録だけです。貯金の推計や見込み、月ごとの支出には入りません。' : d ? 'この画面を使うには、Apps Script を新しい版（版 11）に入れ直してください。' : '「設定」でスプレッドシートとつなぐと使えます。';
+      $('byHint').textContent = ok ? 'ここは記録だけです。貯金の推計や見込み、月ごとの支出には入りません。' : d ? 'この画面を使うには、Apps Script を新しい版（版 11）に入れ直してください。' : noTx();
       KK.count($('byTotal'), total);
       $('byLeft').hidden = !bud;
       $('byLeft').classList.toggle('is-over', total > bud);
@@ -3556,7 +3644,8 @@ var GNQr = (function () {
       requestAnimationFrame(function () { [].forEach.call($('byBar').children, function (i, k) { i.style.width = (by[k] / full * 100).toFixed(2) + '%'; }); });
       $('byKinds').innerHTML = KIND.map(function (k, i) { return line(k, by[i], i); }).join('');
       $('byWho').innerHTML = all.length ? ['本人', '彼女'].map(function (w) { return line(KK.name(w) + 'が払った分', sum(all.filter(function (b) { return b.payer === w; }))); }).join('') : '';
-      chipRow($('byFilter'), ['すべて'].concat(KIND), only || 'すべて', function (v) { only = v === 'すべて' ? '' : v; draw(KK.view()); });
+      var tabs = ['すべて'].concat(KIND).map(function (k, i) { return k + ' ' + (i ? all.filter(function (b) { return kindOf(b) === k; }).length : all.length); });
+      chipRow($('byFilter'), tabs, tabs[only ? KIND.indexOf(only) + 1 : 0], function (v) { only = KIND[tabs.indexOf(v) - 1] || ''; draw(KK.view()); });
       $('byFilter').hidden = !all.length;
       var list = all.filter(function (b) { return !only || kindOf(b) === only; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.created - a.created; });
       $('byEmpty').hidden = !!list.length;
@@ -3689,7 +3778,7 @@ var GNQr = (function () {
       $('evR').hidden = !on; $('evTl').hidden = !on; $('evWho').hidden = !on;
       [].forEach.call($('evSumP').querySelectorAll('h2,.by-t'), function (x) { x.hidden = !on; });
       $('evWait').hidden = !(on && (d.bigPending || d.evPending));
-      if (!on) { $('evHint').textContent = !d ? '「設定」でスプレッドシートとつなぐと使えます。' : !KK.synced(12) ? OLD : mine() ? '大きな予定を読めません。「前提」「年間イベント」シートの項目名が変わっていないか確かめてください。' : HIDDEN; shut(); return; }
+      if (!on) { $('evHint').textContent = !d ? noTx() : !KK.synced(12) ? OLD : mine() ? '大きな予定を読めません。「前提」「年間イベント」シートの項目名が変わっていないか確かめてください。' : HIDDEN; shut(); return; }
       var L = list(d), outs = L.items.filter(function (x) { return !x.plus; }), sum = function (k) { return outs.reduce(function (a, x) { return a + x[k]; }, 0); };
       KK.count($('evTotal'), sum('amt'));
       $('evWho').textContent = KK.name('本人') + ' ' + KK.yen(sum('me')) + '円、' + KK.name('彼女') + ' ' + KK.yen(sum('partner')) + '円';
@@ -3865,7 +3954,7 @@ var GNQr = (function () {
       var now = sum(function (p) { return p.summary.estimate; }) + sum(function (p) { return p.sync[cur].saved; }) + more(cur), at = ms.indexOf(g.due), hit = -1;
       for (var i = cur; i < ms.length && hit < 0; i++) if (proj(i) >= g.amount) hit = i;
       var end = at < 0 ? null : proj(at), short = end === null ? 0 : g.amount - end;
-      return { now: now, left: Math.max(0, g.amount - now), done: now >= g.amount, past: at >= 0 && at < cur, end: end, short: short, per: short > 0 ? short / Math.max(1, at - cur) : 0, hit: hit < 0 ? '' : ms[hit], before: hit >= 0 && hit < at };
+      return { now: now, left: Math.max(0, g.amount - now), done: now >= g.amount, past: at >= 0 && at < cur, end: end, short: short, per: short > 0 ? short / Math.max(1, at - cur) : 0, ms: ms, cur: cur, at: at, proj: proj, hit: hit < 0 ? '' : ms[hit], before: hit >= 0 && hit < at };
     }
     function say(g, c) {
       if (c.done) return [true, '目標に届いています', ''];
@@ -3881,18 +3970,35 @@ var GNQr = (function () {
       if (!on) shut();
       $('glAddF').hidden = !on || !kinds(d).length;
       $('glNone').hidden = !!gs.length; $('glNone').querySelector('h2').hidden = !on;
-      $('glNoneTx').textContent = !d ? '「設定」でスプレッドシートとつなぐと使えます。' : !on ? OLD : !kinds(d).length ? '貯金の見込みを計算できないため、今は使えません。' : '「いつまでにいくら」を決めると、あといくらか、今の見込みで届くかが分かります。';
+      $('glNoneTx').textContent = !d ? noTx() : !on ? OLD : !kinds(d).length ? '貯金の見込みを計算できないため、今は使えません。' : '「いつまでにいくら」を決めると、あといくらか、今の見込みで届くかが分かります。';
       var had = {}; [].forEach.call($('glRows').children, function (b) { had[b.dataset.id] = b.querySelector('.gl-b i').style.width; });
       $('glRows').innerHTML = gs.map(function (g) {
         var c = calc(d, g), s = c && say(g, c), pos = c && c.end !== null && Math.max(0, Math.min(100, c.end / g.amount * 100));
-        return '<button class="gl card press' + (c && c.done ? ' is-done' : '') + (hot === g.id ? ' is-new' : '') + '" type="button" data-id="' + esc(g.id) + '"><span class="gl-h"><b>' + esc(g.name) + '</b>' + CHEV + '</span><span class="due">' + ym(g.due) + 'まで　' + esc(whoTx(g.kind)) + (g.basis === BASIS[1] ? '　NISA と個別株も' : '') + (g.pending ? '　<span class="pend">未送信</span>' : '') + '</span>' +
+        return '<div class="gl' + (c && c.done ? ' is-done' : '') + (hot === g.id ? ' is-new' : '') + '" data-id="' + esc(g.id) + '"><button class="gl-o press" type="button" aria-label="' + esc(g.name) + 'の目標を変える"><span class="gl-h"><b>' + esc(g.name) + '</b>' + CHEV + '</span><span class="due">' + ym(g.due) + 'まで　' + esc(whoTx(g.kind)) + (g.basis === BASIS[1] ? '　NISA と個別株も' : '') + (g.pending ? '　<span class="pend">未送信</span>' : '') + '</span>' +
           (c ? '<span class="left">' + (c.done ? '届きました' : 'あと<b>' + KK.yen(c.left) + '</b>円') + '</span>' : '') +
           '<span class="gl-b" aria-hidden="true"><i style="width:' + (had[g.id] || '0%') + '" data-w="' + (c ? Math.max(0, Math.min(100, c.now / g.amount * 100)).toFixed(1) : 0) + '"></i>' + (c && !c.done && !c.past && c.end !== null ? '<u style="left:' + pos.toFixed(1) + '%"></u>' : '') + '</span>' +
           '<span class="gl-n"><span>今 ' + (c ? KK.yen(c.now) + '円' : '—') + '</span><span>目標 ' + KK.yen(g.amount) + '円</span></span>' +
-          (s ? '<span class="say' + (s[0] ? ' is-ok' : '') + '"><i aria-hidden="true">' + (s[0] ? '✓' : '!') + '</i><span>' + esc(s[1]) + (s[2] ? '<small>' + esc(s[2]) + '</small>' : '') + '</span></span>' : '') + '</button>';
+          (s ? '<span class="say' + (s[0] ? ' is-ok' : '') + '"><i aria-hidden="true">' + (s[0] ? '✓' : '!') + '</i><span>' + esc(s[1]) + (s[2] ? '<small>' + esc(s[2]) + '</small>' : '') + '</span></span>' : '') + '</button>' + (c && !c.done && !c.past && c.end !== null ? tryBox(g, c) : '') + '</div>';
       }).join('');
+      gs.forEach(function (g, i) { var c = calc(d, g), box = $('glRows').children[i], el = box.querySelector('input'); if (!el) return; el.addEventListener('input', function () { tried[g.id] = +el.value; trial(box, g, c); }); trial(box, g, c); });
       requestAnimationFrame(function () { [].forEach.call($('glRows').querySelectorAll('.gl-b i'), function (i) { i.style.width = i.dataset.w + '%'; }); });
       if (on) reach(d, gs);
+    }
+    /* 毎月あといくらためるかを引くと、届く月と、帯の印（期限の月の見込み）がその場で変わる。試すだけで、どこにも入れない */
+    var tried = {};
+    function tryBox(g, c) {
+      var top = Math.max(30000, Math.ceil(c.per * 1.6 / 10000) * 10000), v = Math.min(tried[g.id] || 0, top);
+      return '<div class="gl-t"><p class="gl-r" aria-live="polite"></p><input type="range" min="0" max="' + top + '" step="1000" value="' + v + '" aria-label="' + esc(g.name) + 'のために、毎月あといくらためるか"><p class="gl-c"></p></div>';
+    }
+    function trial(box, g, c) {
+      var el = box.querySelector('input'), v = +el.value, hit = -1, u = box.querySelector('.gl-b u');
+      for (var i = c.cur; i < c.ms.length && hit < 0; i++) if (c.proj(i) + v * (i - c.cur) >= g.amount) hit = i;
+      var end = c.end + v * (c.at - c.cur), ok = end >= g.amount;
+      el.style.setProperty('--v', (v / el.max * 100).toFixed(2) + '%');
+      if (u) u.style.left = Math.max(0, Math.min(100, end / g.amount * 100)).toFixed(1) + '%';
+      box.querySelector('.gl-r').innerHTML = '<span>' + (v ? '毎月あと <b>' + KK.yen(v) + '</b>円 ためると' : '今のままだと') + '</span><strong class="' + (ok ? 'up' : '') + '">' + (hit < 0 ? ym(c.ms[c.ms.length - 1]) + 'までには届きません' : ym(c.ms[hit]) + 'に届く') + '</strong>';
+      box.querySelector('.gl-c').textContent = v ? ym(g.due) + '末は ' + KK.yen(end) + '円。' + (ok ? '期限に間に合います' : 'あと ' + KK.yen(g.amount - end) + '円 足りません') : '丸を右に引くと、届く月が変わります';
+      el.setAttribute('aria-valuetext', box.querySelector('.gl-r').textContent);
     }
     /* 届いていなかった目標に届いたら、一度だけ知らせる */
     function reach(d, gs) {
@@ -3923,7 +4029,7 @@ var GNQr = (function () {
       if (!b || calm) { done(); return; } b.classList.add('is-gone'); setTimeout(done, 400);
     }
     function flash(id) { hot = id; setTimeout(function () { hot = ''; }, 1800); }
-    $('glRows').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'), g = b && KK.view().goals.filter(function (x) { return x.id === b.dataset.id; })[0]; if (g) open(g); });
+    $('glRows').addEventListener('click', function (e) { var o = e.target.closest('.gl-o'), b = o && o.parentNode, g = b && KK.view().goals.filter(function (x) { return x.id === b.dataset.id; })[0]; if (g) open(g); });
     $('glAdd').addEventListener('click', function () { open(null); });
     $('glForm').querySelector('[data-back]').addEventListener('click', shut);
     $('glAmount').addEventListener('input', pv); $('glDue').addEventListener('change', pv);
@@ -3980,7 +4086,7 @@ var GNQr = (function () {
       cur = d;
       var on = !!d && KK.synced(12) && !!d.stats;
       $('rvMain').hidden = !on; $('rvOff').hidden = on;
-      if (!on) { $('rvOff').textContent = d ? OLD : '「設定」でスプレッドシートとつなぐと使えます。'; return; }
+      if (!on) { $('rvOff').textContent = d ? OLD : noTx(); return; }
       var sc = KK.scope(), who = KK.sel(), now = d.summary.month, ps = sc === 'all' ? [d.persons.me, d.persons.partner] : sc === 'person' ? [d.persons[KK.side(who)]] : [];
       var end = sc === 'all' ? d.jointSync : ps.length && ps[0].sync ? ps[0].sync.map(function (x) { return x.end; }) : null, ms = d.months0;
       if (!end) save = false;
